@@ -1,0 +1,943 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Observation page styles (LIN-595; migrated onto the LIN-782 theme in LIN-783).
+ *
+ * Mobile-first, CLI/terminal aesthetic — modelled on the retired experimental
+ * dashboard / Swipe (single column, touch targets, horizontal-scroll chips)
+ * rather than a desktop-first layout.
+ *
+ * Theme migration (LIN-783): reads the LIN-785 semantic token layer
+ * (--text/--muted/--faint/--line/--line-soft/--card/--raised/--inset + the
+ * --amber/--slate status hues) and the LIN-786 primitives. Status pills and the
+ * per-run progress bar now emit the canonical `.status-pill` / `.segment-bar`
+ * class API directly from `public/observation.js` (the shared contract with the
+ * server helpers is the CSS class, not the module — cards are client-rendered).
+ * The page-owned patterns the theme does not provide — the phase-timeline rail,
+ * the Activity duration column + tool chips, the Produced icon-links, and the
+ * error-as-direction box — live here. No 5th status colour is introduced:
+ * done-with-warning is a `done` pill plus a ⚠ marker; stale borrows slate.
+ *
+ * Typography note (LIN-705): this stylesheet is mobile-first and its `rem`
+ * sizes are rooted at the 16px browser default. The base values here ARE the
+ * mobile values — tiered for a legible small-type floor.
+ */
+
+/* LIN-4564 (LIN-4342 piece 3): the page sits in the frame (lib/components/frame.js, public/frame.css). There is no
+   sticky header over this column at 1280: the rail is a column beside it. Below 760px the frame's band is sticky at the
+   top. The guard is a test, not a comment: tests/e2e/observation.spec.js sweeps the feed's last card and its `open ↗`
+   control at 320/360/390/430 and asserts zero overlaps against fixed AND sticky elements. */
+
+.obs-page {
+  max-width: 480px;
+  /* LIN-2298 retired the fixed feedback button this column once reserved space for (the trigger lives in the frame's
+     rail now); 1.5rem is ordinary end-of-feed breathing room. The sweep in tests/e2e/observation.spec.js is the guard.
+     No side gutter or centring: the frame's <main> owns the page's one left edge (LIN-4564). */
+  padding: 0 0 1.5rem;
+}
+
+/* Desktop composition (LIN-1225): the mobile-first feed is a single narrow
+   column, which on a wide viewport left an intentional-looking page adrift in
+   empty margins. Give desktop a deliberately wider reading column — echoing the
+   S6 Swipe brief ("intentional desktop composition; keep the mobile form") — so
+   the feed has presence and card titles get room to breathe without stretching
+   to an unreadable line length. The mobile form (480px basis) is unchanged. */
+@media (min-width: 720px) {
+  .obs-page { max-width: 620px; }
+}
+
+/* The former poll-status banner is the pulsing green "● live" indicator, the line under the frame's h1 (LIN-4564).
+   #obs-banner / #obs-poll-status are preserved so the client `setPollStatus()` keeps driving the text ("● live" /
+   "● disconnected"). The top status recap line was removed earlier (LIN-608). */
+.obs-livetag {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+
+.obs-poll-status {
+  font-family: var(--font-content);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--green);
+  animation: pulse var(--motion-pulse) ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .obs-poll-status { animation: none; }
+}
+
+/* ─── Sections — flat uppercase eyebrows (LIN-927; boxed framing dropped) ───── */
+
+.obs-section { margin-bottom: 0.8rem; }
+
+/* Eyebrow section labels: uppercase, tracked, faint — the mockup's FILTER /
+   ACTIVE headers with no container panel (theme §8). */
+.obs-eyebrow {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-content);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Active-section eyebrow live running count (LIN-929) — `Active · N running`.
+   Inherits the eyebrow's faint uppercase weight; the count itself is a machine
+   fact, so it takes the structural (mono) face per the type split. */
+.obs-active-count-n { font-family: var(--font-structural); }
+
+.obs-controls { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.obs-chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.obs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.obs-chip.is-on { color: var(--text); border-color: var(--border-strong); }
+
+/* Q6 (LIN-783): the dot reports WORKSPACE HEALTH (worst live status among the
+   workspace's sessions), not the filter's on/off state — that's carried by the
+   `.is-on` class above. State set client-side from the same map the pills use. */
+.obs-chip-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--faint);
+  flex: 0 0 auto;
+}
+.obs-chip-dot[data-state="error"]   { background: var(--red); }
+.obs-chip-dot[data-state="running"] { background: var(--amber); }
+.obs-chip-dot[data-state="done"]    { background: var(--green); }
+.obs-chip-dot[data-state="queued"]  { background: var(--slate); }
+
+/* ─── Feed + session cards ────────────────────────────────────────────────── */
+
+.obs-feed { list-style: none; margin: 0; padding: 0; }
+
+.obs-feed-empty { color: var(--muted); font-size: 0.85rem; padding: 0.4rem 0; }
+.obs-feed-empty.hidden { display: none; }
+
+/* Discovery link from the Questions tab to the escalation KPI audit page
+   (LIN-1736) — a normal-case link, not an eyebrow-styled label, floated to
+   the opposite end of the same heading row. */
+.obs-rulings-kpis-link {
+  float: right;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  color: var(--muted);
+}
+.obs-rulings-kpis-link:hover { color: var(--brand-dim); }
+
+/* Questions tab (LIN-1728 Phase 4, LIN-4553). One row per open question: the
+   row is only a list item, since the shared question card (lib/question-record-card.js)
+   carries its own frame, accent and task line; a frame here drew a card in a card. */
+.obs-ruling {
+  list-style: none;
+  margin-bottom: var(--space-2);
+}
+.obs-ruling-head {
+  font-family: var(--font-structural);
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+.obs-ruling-ws { color: var(--muted); }
+
+.obs-session {
+  border: 1px solid var(--line);
+  /* Coloured left accent stripe per status (mockup, design §6.1: 3px); status hue
+     set below. Maps onto the theme's 4-state palette (running=amber, done=green,
+     error=red, stale=slate) — no 5th colour. */
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-2);
+  background: var(--raised);
+  overflow: hidden;
+  /* Quiet affordance polish (LIN-1225): the whole card head is clickable, so a
+     hover lift on the top/right border edges signals it without disturbing the
+     status-coloured left accent. */
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.obs-session:hover { border-top-color: var(--border-strong); border-right-color: var(--border-strong); border-bottom-color: var(--border-strong); }
+.obs-session.is-open { border-color: var(--border-strong); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.obs-session[data-status="in-progress"] { border-left-color: var(--amber); }
+.obs-session[data-status="done"] { border-left-color: var(--green); }
+/* done-with-warning (LIN-749): green success base — it IS done; the ⚠ marker on
+   the pill carries the "a run errored" caveat, so no separate accent hue. */
+.obs-session[data-status="done-with-warning"] { border-left-color: var(--green); }
+.obs-session[data-status="error"] { border-left-color: var(--red); }
+.obs-session[data-status="stale"] { border-left-color: var(--slate); }
+/* waiting (LIN-3983): the strongest accent on the card list. A teal edge, thicker
+   than the others, so a card that needs a person is never the quietest, and not
+   the amber of in-progress. */
+.obs-session[data-status="waiting"] { border-left-width: 4px; border-left-color: var(--brand); }
+
+/* The head is a non-interactive container (LIN-928, design §7): the whole header
+   is no longer the toggle, so it carries no pointer cursor / hover affordance —
+   the `.obs-disc` control below owns disclosure. */
+.obs-session-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  color: var(--text);
+  /* The whole head toggles run detail (LIN-944); signal clickability. Inline head
+     controls (e.g. `.obs-summary-gen`) reset their own cursor. */
+  cursor: pointer;
+}
+
+/* Header top line (LIN-928, design §4): a growing `headmain` cluster on the left
+   (status dot · mono id, then the truncating title on line 2) and a fixed right
+   column that STACKS the status pill above the relative time. The ident/title
+   are the only flexible cells; the right column is fixed, so the timestamp never
+   clips at narrow widths. */
+.obs-session-topline {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.obs-session-headmain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.obs-session-idline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+/* Status dot on the header row (design §4) — the theme's 4-state palette, the
+   same mapping the pill/progress/chip-health use, so they can never disagree. */
+.obs-session-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.obs-session-dot[data-state="error"]   { background: var(--red); }
+.obs-session-dot[data-state="running"] { background: var(--amber); }
+.obs-session-dot[data-state="done"]    { background: var(--green); }
+.obs-session-dot[data-state="queued"]  { background: var(--slate); }
+
+.obs-session-ident {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-structural);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.obs-session-side {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+.obs-session-side .status-pill { flex: 0 0 auto; }
+
+/* done-with-warning ⚠ marker — additive to the `done` pill, NOT a new pill
+   variant (the primitive owns only 4 states). Amber to read as "caveat". */
+.status-pill__warn {
+  margin-left: 0.1rem;
+  color: var(--amber-dim);
+  font-size: 0.9em;
+}
+
+.obs-session-time {
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* At phone widths the stamp wraps inside a capped side column, so the ident and
+   the title keep the room they need. Unwrapped, the zoned exact time grew the
+   side column to ~60% of a 390px card and ellipsized the run's id to "Loca…"
+   (LIN-3983 review, finding A). Desktop keeps the one-line stamp. */
+@media (max-width: 640px) {
+  .obs-session-side { max-width: 40%; }
+  .obs-session-time { white-space: normal; text-align: right; }
+}
+
+/* Per-session page link in the header side column (LIN-1019). Subtle by default,
+   brand on hover — the always-available path to the dedicated session page (and
+   its follow-up reply box). Excluded from the card toggle by the head handler's
+   `a[href]` guard, so a click navigates instead of expanding the card. */
+.obs-session-open {
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.obs-session-open:hover,
+.obs-session-open:focus-visible { color: var(--brand); text-decoration: underline; }
+
+/* Title in the header cluster (design §4): truncates on a single line. The full
+   goal has its complementary home in the expanded detail's `Objective` eyebrow. */
+.obs-session-name {
+  font-weight: 600;
+  font-size: 0.98rem;
+  line-height: 1.3;
+  font-family: var(--font-content);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Disclosure control (LIN-928, design §7): a dedicated toggle below the meta /
+   progress row — no caret on the header. The show/hide label swaps on the card's
+   `.is-open` class, so the markup itself is expansion-state-agnostic. */
+.obs-disc {
+  align-self: flex-start;
+  margin-top: 0.1rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--font-content);
+  font-size: 0.8rem;
+  color: var(--brand-dim);
+  cursor: pointer;
+}
+.obs-disc:hover { text-decoration: underline; }
+.obs-disc-hide { display: none; }
+.obs-session.is-open .obs-disc-show { display: none; }
+.obs-session.is-open .obs-disc-hide { display: inline; }
+
+/* Labelled runtime / model meta line (mockup). Machine facts → mono. */
+.obs-session-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.82rem;
+  font-family: var(--font-structural);
+}
+.obs-meta-k { color: var(--muted); }
+.obs-meta-v { color: var(--text); }
+.obs-meta-ws { color: var(--muted); }
+
+.obs-session-summary {
+  font-size: 0.84rem;
+  color: var(--muted);
+  line-height: 1.35;
+  font-family: var(--font-content);
+}
+.obs-summary-line { display: inline; }
+.obs-summary-dim { color: var(--muted); }
+/* "Waiting on you" (LIN-1005): amber running-family, weighted so the
+   needs-you signal reads at a glance without minting a new status colour. */
+.obs-summary-waiting { color: var(--amber); font-weight: 600; }
+/* "Parked on a wait" (LIN-2244): a THIRD state, distinct from both "waiting on
+   you" above and the generic status/working lines — muted, not amber, since
+   nothing here needs a human's attention the way the waiting line does. */
+.obs-summary-parked { color: var(--slate-dim); }
+/* Reply CTA on a waiting card (LIN-1019): the direct link to the session page's
+   follow-up reply box. Amber-toned to belong to the waiting line. */
+.obs-summary-reply { color: var(--amber); text-decoration: underline; white-space: nowrap; }
+.obs-summary-reply:hover,
+.obs-summary-reply:focus-visible { color: var(--brand); }
+/* The case behind a waiting question (LIN-2184/H5), and the answer choices (LIN-3983 PR 2): both demoted
+   off the bold amber `.obs-summary-waiting` sentence they follow, since the question is the headline. */
+.obs-summary-decision-excerpt { font-weight: 400; color: var(--muted); }
+.obs-summary-decision-options {
+  font-weight: 400;
+  color: var(--muted);
+  /* LIN-2195: a label with no break opportunity — a URL, a path, an ID — has
+     no space to wrap at, so it paints straight past the card and is silently
+     cut off by `.obs-session { overflow: hidden }`: exactly the clipping
+     LIN-2184 removed `white-space: nowrap` to fix, reintroduced through the
+     back door. Measured at 185px lost on an 80-char unbreakable label. The
+     length bound alone cannot prevent this; the text has to be allowed to
+     break anywhere. */
+  overflow-wrap: anywhere;
+}
+.obs-summary-pending { color: var(--muted); }
+
+.obs-summary-gen {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-family: var(--font-content);
+  font-size: 0.82rem;
+  color: var(--brand-dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Per-worker-run progress bar + N/M count (mockup). The track is the canonical
+   `.segment-bar` primitive; the row adds the count column and the live pulse. */
+.obs-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.2rem 0;
+}
+
+.obs-progress {
+  flex: 1 1 auto;
+  height: 6px;
+}
+
+.obs-progress-count {
+  flex: 0 0 auto;
+  font-family: var(--font-structural);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* A live (running/waiting) segment pulses to read as "in flight". Reuses the
+   global `pulse` keyframe; the global prefers-reduced-motion rule neutralizes it. */
+.obs-progress .segment-bar__cell[data-live="1"] {
+  animation: pulse var(--motion-pulse) ease-in-out infinite;
+}
+
+/* ─── Session body (expanded) ─────────────────────────────────────────────── */
+
+.obs-session-body {
+  padding: 0.5rem 0.8rem 0.65rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.84rem;
+}
+
+.obs-body-lbl {
+  color: var(--muted);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  margin-right: 0.35rem;
+  font-family: var(--font-structural);
+}
+
+.obs-body-status { margin: 0.3rem 0; }
+
+/* Objective eyebrow (LIN-928, design §4.6): the seed goal in full, leading the
+   detail. Wraps (unlike the truncating header title) and never reprints the id. */
+.obs-objective {
+  margin: 0.15rem 0 0.4rem;
+  line-height: 1.4;
+  font-family: var(--font-content);
+}
+
+.obs-dim { color: var(--muted); }
+
+/* ─── Level 3: tasks touched + relationships ──────────────────────────────── */
+
+.obs-tasks { margin-top: 0.4rem; }
+.obs-context-note { margin: 0.2rem 0; font-size: 0.8rem; }
+
+.obs-task {
+  margin: var(--space-2) 0;
+  padding-left: 0.55rem;
+  border-left: 2px solid var(--line-soft);
+}
+
+.obs-task-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.obs-prov {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.08rem 0.4rem;
+  font-family: var(--font-structural);
+}
+.obs-prov[data-prov="seed"] { color: var(--text); border-color: var(--border-strong); }
+.obs-prov[data-prov="spun-off"] { color: var(--amber-dim); }
+
+.obs-task-ident {
+  font-family: var(--font-structural);
+  font-size: 0.8rem;
+  color: var(--text);
+  text-decoration: none;
+}
+a.obs-task-ident:hover { text-decoration: underline; }
+
+.obs-task-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-content);
+}
+
+.obs-task-state {
+  font-size: 0.74rem;
+  color: var(--muted);
+  background: var(--inset);
+  border-radius: var(--radius-sm);
+  padding: 0.08rem 0.4rem;
+  font-family: var(--font-structural);
+}
+.obs-task-state[data-type="started"] { color: var(--amber-dim); }
+.obs-task-state[data-type="completed"] { color: var(--green-dim); }
+.obs-task-state[data-type="canceled"] { color: var(--red-dim); }
+
+.obs-task-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  padding: 0.08rem 0.35rem;
+  font-family: var(--font-structural);
+}
+
+.obs-rels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+  margin: 0.2rem 0 0.3rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.obs-rel-k {
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-right: 0.2rem;
+  font-family: var(--font-structural);
+}
+.obs-rel-block .obs-rel-k { color: var(--red-dim); }
+
+/* ─── Level 3: worker-session tree (phase timeline) ───────────────────────── */
+
+.obs-worker-tree { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+.obs-worker-empty { font-size: 0.8rem; margin: 0.2rem 0; }
+
+/* Each run is a timeline row: a status node on a vertical connector rail, then
+   the expandable phase head. The rail is drawn behind the nodes; the nodes carry
+   a card-surface background so they punch through it. */
+.obs-worker {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 0.3rem 0;
+}
+.obs-worker::before {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line-soft);
+}
+/* Trim the rail so it starts at the first node and ends at the last one.
+   LIN-1487: keyed on render-time classes stamped over the FLAT run list, NOT
+   `:first-child`/`:last-child` — the lineage fold (below) nests workers under a
+   wrapper `<ul>`, so the structural pseudo-classes would match per-group and
+   sever the rail at every lineage boundary. The classes make the trim
+   nesting-agnostic; a single-run block still gets both (one worker is stamped
+   `is-rail-start is-rail-end`), so it renders byte-identical to before the fold. */
+.obs-worker.is-rail-start::before { top: 0.75rem; }
+.obs-worker.is-rail-end::before { bottom: auto; height: 0.75rem; }
+
+/* A multi-wake lineage folded into one visual unit (LIN-1487): a subtle grouped
+   surface so the feed reads N wakes as one continuous loop rather than N cells,
+   while the worker nodes underneath stay unfolded (own data-loop/state/chips).
+   No horizontal padding, so the connector rail stays aligned with ungrouped runs
+   above and below and remains continuous across the task block. A group of one
+   is never wrapped, so single-run blocks are unchanged. The nested list needs
+   its own reset — `.obs-worker-tree`'s does not inherit. */
+.obs-lineage { background: var(--card-h); border-radius: var(--radius-md); }
+.obs-lineage-runs { list-style: none; margin: 0; padding: 0; }
+
+.obs-worker-node {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1.1rem;
+  line-height: 1.1rem;
+  text-align: center;
+  font-size: 0.82rem;
+  background: var(--raised);
+  color: var(--muted);
+}
+.obs-worker-node[data-state="done"] { color: var(--green); }
+.obs-worker-node[data-state="error"] { color: var(--red); }
+.obs-worker-node[data-state="running"] { color: var(--amber-dim); }
+.obs-worker-node[data-state="queued"] { color: var(--slate-dim); }
+.obs-worker-node[data-live="1"] { animation: pulse var(--motion-pulse) ease-in-out infinite; }
+
+.obs-worker-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.1rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.obs-worker-head:hover { background: var(--card-h); }
+
+.obs-worker-caret {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform var(--motion-fast) ease;
+}
+.obs-worker[data-open="1"] .obs-worker-caret { transform: rotate(90deg); }
+
+.obs-worker-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+
+.obs-worker-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Bordered box phase tag (RESEARCH / PLAN …) — mockup treatment. */
+.obs-worker-phase {
+  font-family: var(--font-structural);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.1rem 0.45rem;
+}
+
+.obs-worker-attempt {
+  font-family: var(--font-structural);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* Run state, right-aligned on the phase line (mockup: "done" in green). */
+.obs-worker-state {
+  margin-left: auto;
+  font-family: var(--font-content);
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.obs-worker-state[data-state="done"] { color: var(--green-dim); }
+.obs-worker-state[data-state="error"] { color: var(--red-dim); }
+.obs-worker-state[data-state="running"] { color: var(--amber-dim); }
+.obs-worker-state[data-state="queued"] { color: var(--slate-dim); }
+
+/* Indeterminate "livebar" — the collapsed running-row affordance (LIN-933;
+   theme §7/§9, observation-design §5). A 38% amber band sweeps an overflow-
+   clipped track via the shared `shimmer` keyframe (style.css). Rendered only
+   for a running run that is NOT expanded (observation.js:renderWorkerNode);
+   it is decorative + aria-hidden because `.obs-worker-state` already conveys
+   "running" textually (theme §5: colour/motion is never the sole signal). This
+   is the unknown-total in-flight affordance — NOT the always-known-total
+   `.segment-bar`/`.obs-progress` bar, which stays untouched. */
+.livebar {
+  height: 4px;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  overflow: hidden;
+  position: relative;
+}
+.livebar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--amber), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+/* §7 reduced-motion: a STATIC half-opacity FILL, not a band frozen mid-sweep.
+   The global freezer (style.css) only neutralizes `animation`, which can leave
+   the 38% band stalled off-centre; this rule additionally forces full width +
+   solid amber at .5 opacity (properties the global rule never touches), so the
+   fallback lands deterministically. */
+@media (prefers-reduced-motion: reduce) {
+  .livebar::after {
+    animation: none;
+    transform: none;
+    width: 100%;
+    background: var(--amber);
+    opacity: 0.5;
+  }
+}
+
+/* Bordered rounded metric chips (runtime / tools / links) — mockup treatment. */
+.obs-chips-metric { display: inline-flex; gap: 0.3rem; flex-wrap: wrap; margin-top: 0.1rem; }
+.obs-chip-metric {
+  font-size: 0.74rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.1rem 0.45rem;
+  font-family: var(--font-structural);
+}
+
+.obs-worker-recap { font-size: 0.82rem; color: var(--muted); line-height: 1.35; font-family: var(--font-content); }
+
+/* The detail wraps to its own full-width line under the head (the node + head
+   sit in the flex row above it), indented to align under the phase content. */
+.obs-worker-body {
+  flex: 0 0 100%;
+  padding: 0.15rem 0 0.4rem 1.5rem;
+  font-size: 0.82rem;
+}
+
+.obs-detail-block { margin: var(--space-1) 0; }
+.obs-detail-text { color: var(--muted); }
+
+/* Activity log (net-new): tool chips + a right-aligned duration column. */
+.obs-acts { list-style: none; margin: 0.15rem 0 0; padding: 0; }
+.obs-act {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0.1rem 0;
+}
+.obs-act-main { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.obs-act-dur {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-family: var(--font-structural);
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.obs-act-raw { font-family: var(--font-structural); font-size: 0.76rem; color: var(--muted); }
+/* §6.3: an empty burst ("no tools") reads quietly — no chip fill, dimmed. */
+
+/* Produced-artifacts (net-new): icon-led links out to the evidence. */
+.obs-artifacts { list-style: none; margin: 0.15rem 0 0; padding: 0; }
+.obs-artifacts li { padding: 0.05rem 0; }
+.obs-artifact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  color: var(--brand-dim);
+  font-size: 0.8rem;
+  text-decoration: none;
+  word-break: break-all;
+}
+.obs-artifact:hover { text-decoration: underline; }
+.obs-artifact-icon { flex: 0 0 auto; color: var(--muted); }
+/* §6.4: a `pr` artifact shows its handle (e.g. simple-dispatcher #24) in mono. */
+.obs-artifact-handle { font-family: var(--font-structural); }
+
+/* Error-as-direction box (net-new): lead with the cause, show runtime, offer a
+   link to the log. Presentation-only — no retry endpoint, so no dead control. */
+.obs-error-box {
+  margin: 0.3rem 0;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--red);
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--inset);
+}
+.obs-error-cause { margin: 0; font-size: 0.82rem; color: var(--text); line-height: 1.35; }
+.obs-error-mark { color: var(--red-dim); font-weight: 600; margin-right: 0.2rem; }
+.obs-error-meta { margin: var(--space-1) 0 0; display: flex; flex-wrap: wrap; gap: 0.9rem; font-size: 0.78rem; }
+.obs-error-rt { color: var(--muted); font-family: var(--font-structural); }
+.obs-err-action { color: var(--brand-dim); text-decoration: none; }
+.obs-err-action:hover { text-decoration: underline; }
+
+.obs-run-gen {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-family: var(--font-content);
+  font-size: 0.8rem;
+  color: var(--brand-dim);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ─── Completed archive ───────────────────────────────────────────────────── */
+
+.obs-archive-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.obs-archive-caret { color: var(--muted); transition: transform var(--motion-fast) ease; }
+.obs-archive-toggle.is-open .obs-archive-caret { transform: rotate(90deg); }
+
+.obs-archive-label { font-weight: 600; font-family: var(--font-content); }
+
+.obs-archive-count {
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--inset);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+  font-family: var(--font-structural);
+}
+
+.obs-archive-body[hidden] { display: none; }
+
+/* Archive pagination control (LIN-631). */
+.obs-archive-more {
+  display: block;
+  margin: var(--space-2) auto 0;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-family: var(--font-content);
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.obs-archive-more:hover:not([disabled]) { color: var(--text); border-color: var(--border-strong); }
+.obs-archive-more[disabled] { cursor: default; opacity: 0.6; }
+.obs-archive-more[hidden] { display: none; }
+
+/* New-row arrival pulse. */
+.obs-session.cell-new { animation: obs-cell-new 1.2s ease-out; }
+@keyframes obs-cell-new {
+  0% { background: var(--inset); }
+  100% { background: var(--raised); }
+}
+
+/* ─── Waiting line (LIN-3983, one line since LIN-4553) ───────────────────────
+   What waits on you, above the runs feed, in one line: the count of open
+   questions (a link to the Questions tab) and of waiting runs no question speaks
+   for. The cards are on the Questions tab, so the runs stay on the first screen. */
+.obs-waiting[hidden],
+.obs-waiting-link[hidden],
+.obs-waiting-sep[hidden] { display: none; }
+.obs-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  border-left: 4px solid var(--brand);
+  padding-left: var(--space-2h);
+  margin: 0 0 var(--space-2);
+}
+.obs-waiting-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand);
+  font-family: var(--font-content);
+  font-weight: 600;
+}
+.obs-waiting-link:hover { color: var(--brand-dim); }
+.obs-waiting-sep { color: var(--muted); }
+
+/* ─── Runs filter and view hint (LIN-3983) ─────────────────────────────────── */
+.obs-view-hint {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.obs-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: var(--space-2);
+}
+.obs-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.obs-filter-btn.is-on,
+.obs-filter-btn[aria-pressed="true"] { color: var(--text); border-color: var(--border-strong); }
+
+/* ─── LIN-3983 PR 2: the words and pieces ────────────────────────────────────
+   Rules for the classes this page emits that had none (the "unstyled" list in
+   the ticket), and for the new Rulings pieces. Additive: nothing above is
+   touched. Plain words are set in the content face; ids and counts keep the
+   structural face. */
+
+/* The run's own meta chips for a task budget and its ticket walk (the same
+   muted, machine-fact face as the other meta). */
+.obs-meta-budget,
+.obs-meta-tickets {
+  font-family: var(--font-structural);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* A "ran …" duration in an error box, and a produced pull-request link. */
+.obs-error-rt { font-family: var(--font-structural); font-size: 0.78rem; color: var(--muted); }
+.obs-artifact-pr { color: var(--brand); }
+
+/* The workspace chips start hidden under This workspace; the author rule above would
+   otherwise beat the attribute (LIN-3983 PR 2). */
+.obs-chips[hidden] { display: none; }
+
+/* The empty line of a list (no connected workspaces, for one). */
+.obs-empty { color: var(--muted); font-size: 0.85rem; padding: var(--space-1) 0; }
+
+/* The running card's summary: what the stage is doing, in plain words. */
+.obs-summary-stage { color: var(--text); }
+
+/* The started line of an untitled run, and the exact local time in a card's
+   "updated" line (LIN-3975's time rule: relative words, with the time and zone). */
+.obs-session-started { color: var(--muted); font-size: 0.82rem; }
+.obs-session-time time { color: inherit; }
+

@@ -1,0 +1,428 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Feedback Widget styles (LIN-635)
+ *
+ * CLI/terminal aesthetic, light theme, mobile-responsive — reuses the shared
+ * design tokens from style.css (:root).
+ *
+ * LIN-2298 changed the shape this file describes. It was "floating button +
+ * popup, fixed to the bottom-right"; it is now a CHROME trigger at the rail's foot
+ * (rendered by lib/components/navbar.js renderFeedbackTrigger, laid out by
+ * public/frame.css `.frame-rail__feedback`, styled below) plus a popup that is fixed to the
+ * bottom-right only while the user has it open. See the block below for what
+ * was removed and why.
+ */
+
+/* LIN-2298: the fixed FAB, and every reserve that existed only to dodge it,
+   are GONE from this file.
+
+   What was here, and why none of it is: a `--fab-band-x: 112px` token naming
+   the FAB's measured footprint; a `body:has(#feedback-widget-root[data-enabled])`
+   horizontal reserve pushing the old footer's deploy and actions rows out of that
+   band; and the `.feedback-fab` / `.feedback-fab-draft` rules themselves. They
+   were LIN-2299's correct answer to the wrong-shaped problem — LIN-2272 proved
+   bottom padding cannot clear a `position: fixed` sibling, so LIN-2299 reserved
+   HORIZONTALLY instead, which does hold at every scroll offset for content that
+   can be kept out of the band.
+
+   The reserve is deleted rather than kept because its precondition is gone: it
+   was gated on a FAB being on screen, and there is no FAB. Keeping a rule whose
+   `body:has()` gate can never match would be dead CSS that reads as a live
+   constraint. John's ruling (LIN-2298) moved the trigger into nav chrome for
+   exactly this reason — a normal-flow trigger has no band to reserve against,
+   so the whole defect CLASS retires instead of its third instance.
+
+   The rect-sweep tests those reserves were pinned by are NOT deleted. They are
+   kept and re-aimed in tests/e2e/feedback-widget.spec.js and
+   tests/e2e/live-console.spec.js: instead of "this content never intersects
+   `.feedback-fab`", they now assert "this content never intersects any visible
+   FIXED-OR-STICKY overlay, at any 2px scroll offset", and each call site
+   asserts the sweep had candidates to find so a green result cannot be
+   vacuous. tests/e2e/overlay-sweep-control.spec.js is the positive control
+   that keeps the machinery itself honest.
+
+   Sticky is in that vocabulary deliberately, and it is not a detail: the host
+   was the old sticky bar then, and is the frame's sticky rail now (LIN-4562,
+   LIN-4568). A sweep filtered to `fixed` alone would let a comment claim nothing
+   floats over a column while being structurally unable to see the chrome that does. That is the mistake the
+   LIN-2298 review caught in the first version of this block, which is why this
+   paragraph now describes the witness rather than praising it.
+
+   The PANEL below stays `position: fixed`. That is deliberate and is not the
+   defect: it is hidden until the user opens it, so it covers content only when
+   the user asked it to. Every sweep runs with the panel CLOSED, where a
+   `[hidden]` element's zero-area rect drops it from the candidate set on its
+   own — there is no name-based exclusion anywhere in the suite, and no sweep
+   opens the panel. */
+
+/* The trigger (LIN-2298). Rendered by `renderFeedbackTrigger`
+   (lib/components/navbar.js) at the rail's foot, whose `.frame-rail__feedback`
+   (public/frame.css) gives it typography and spacing, so this file adds only the
+   affordance the FAB used to carry: the pending-draft dot.
+
+   `position: relative` is here solely to anchor that dot. It creates no
+   stacking context problem for the page — the element is in normal flow, which
+   is the entire point of the relocation. */
+.nav-feedback-trigger {
+  position: relative;
+}
+
+/* The pre-hydration (and JS-failed) state, made VISIBLE.
+   `renderFeedbackTrigger` ships the button `disabled` so a click cannot land
+   before public/feedback-widget.js binds it. Without this rule that was a lie
+   the user could not see: the host's button rule sets `color`
+   and `cursor: pointer` unconditionally and strips the border, so a disabled
+   trigger looked identical to a live one and silently ate clicks — the exact
+   UX the `disabled` was added to make honest.
+   It also matters beyond the hydration window. The FAB simply never appeared
+   if the widget script failed; this button is server-rendered, so a 404 on
+   /feedback-widget.js, a throw inside buildWidget, or JS off leaves it
+   permanently disabled. Dimmed with a default cursor, that reads as
+   unavailable instead of broken. */
+.nav-feedback-trigger:disabled,
+.nav-feedback-trigger:disabled:hover {
+  opacity: 0.5;
+  cursor: default;
+  /* A host's `:hover` colour rule still matches a
+     disabled button, so without the second selector the dead control brightens
+     under the cursor — reading as interactive at exactly the moment it is not. */
+  color: var(--muted);
+}
+
+/* A pending draft (text not yet sent) gets a subtle marker dot — carried over
+   from `.feedback-fab-draft`, which used the same treatment. Offsets are
+   smaller than the FAB's (-3px) because this trigger sits inline in a row
+   rather than free-floating in a corner, so a dot hanging 3px proud would
+   collide with its neighbours' baseline. */
+.nav-feedback-trigger-draft::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--yellow);
+  border: 1px solid var(--bg);
+}
+
+/* The panel's `bottom` was 60px: clearance for the 32px FAB at its 16px inset,
+   so the two never overlapped. With the FAB gone that 60px is a gap held open
+   for an element that no longer exists, so it drops to the same 16px inset the
+   right edge uses and the panel sits square in the corner. */
+.feedback-popup {
+  /* LIN-4614: the vertical insets have one owner. `bottom` and the max-height
+     bound below both read them, so changing an inset moves the bound with it
+     and the head cannot slip off the top edge again. */
+  --feedback-inset-top: 16px;
+  --feedback-inset-bottom: 16px;
+  position: fixed;
+  right: 16px;
+  bottom: var(--feedback-inset-bottom);
+  z-index: var(--z-overlay);
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-content);
+  overflow: hidden; /* keep the header divider flush to the rounded corners */
+  /* LIN-4614: bounded to the viewport. Bottom-anchored and as tall as its
+     content, the panel grew UPWARD on a short screen (a phone, a phone in
+     landscape, a short window) and its head, the only home of × and –, went
+     above the top edge, where a fixed box cannot be scrolled to. A column whose
+     head is not in the scroller keeps both controls on screen; the body is the
+     scroller, so every field and the save buttons stay reachable. The bound
+     subtracts both insets; `100dvh` follows Android's
+     collapsing URL bar, with `100vh` the fallback for engines without it (the
+     public/flight-companion.css pattern). On a tall screen it never binds. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--feedback-inset-top) - var(--feedback-inset-bottom));
+  max-height: calc(100dvh - var(--feedback-inset-top) - var(--feedback-inset-bottom));
+}
+
+.feedback-popup[hidden] {
+  display: none;
+}
+
+.feedback-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex: none; /* LIN-4614: the head never shrinks or scrolls away */
+}
+
+.feedback-popup-title {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.feedback-popup-actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.feedback-min,
+.feedback-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.1em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.feedback-min:hover,
+.feedback-close:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+.feedback-popup-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* LIN-4614: the scroller. `min-height: 0` lets it shrink below its content
+     inside the bounded column; `contain` keeps a scroll at the form's end from
+     dragging the page behind the panel. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* LIN-4614: once the bound binds, the body is a scroller AND a flex column, so
+   its children could shrink: the textarea (itself a scroll container, so its
+   automatic minimum is 0) was squeezed to its min-height before the body
+   scrolled. Fields keep their height; the body scrolls instead. */
+.feedback-popup-body > * {
+  flex-shrink: 0;
+}
+
+.feedback-label {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  margin-bottom: -var(--space-1); /* tuck the label toward the field it names */
+}
+
+.feedback-message,
+.feedback-priority,
+.feedback-file {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.feedback-message {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.feedback-message:focus,
+.feedback-priority:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+/* Model/harness override controls (LIN-1132). The inner control pair is the
+   shared .dispatch-exec-controls block (styled in style.css); this wrapper just
+   stacks the label above it, matching the other fields' rhythm. */
+.feedback-exec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.feedback-exec-hint {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Drop zone: a dashed target that wraps the native file input so the whole
+   area is click-to-choose as well as a drag-and-drop / paste surface. */
+.feedback-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+/* Active drag-over state — the target lights up so a drop reads as landing. */
+.feedback-drop-over {
+  border-color: var(--brand);
+  border-style: solid;
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+.feedback-drop .feedback-file {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Tidy the browser-default file button into a small, on-brand affordance so the
+   drop zone reads as intentional rather than a raw form control (LIN-952). */
+.feedback-drop .feedback-file::file-selector-button {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  margin-right: var(--space-2);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.feedback-drop .feedback-file::file-selector-button:hover {
+  background: var(--card);
+  border-color: var(--brand);
+}
+
+.feedback-drop-hint {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Selected-file chip: filename + remove control, shown once a screenshot is
+   chosen (from any intake path). */
+.feedback-file-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+
+.feedback-file-chip[hidden] {
+  display: none;
+}
+
+.feedback-file-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feedback-file-remove {
+  flex: 0 0 auto;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--red);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.feedback-file-remove[hidden] {
+  display: none;
+}
+
+.feedback-status {
+  font-size: var(--font-size-sm);
+  min-height: 1.2em;
+  color: var(--muted);
+}
+
+.feedback-status-error {
+  color: var(--red);
+}
+
+.feedback-status-success {
+  color: var(--green);
+}
+
+.feedback-popup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.feedback-submit {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--bg);
+  background: var(--brand);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.feedback-submit:hover {
+  filter: brightness(0.95);
+}
+
+/* Save is the primary; triage/autopilot are secondary (outline) so the foot
+   reads as one primary action plus its follow-up options (LIN-918, LIN-1037). */
+.feedback-submit-secondary {
+  color: var(--brand-dim);
+  background: transparent;
+}
+
+.feedback-submit-secondary:hover {
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  filter: none;
+}
+
+.feedback-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 480px) {
+  .feedback-popup {
+    right: 8px;
+    left: 8px;
+    width: auto;
+    /* LIN-4614: a 56px bottom inset and an 8px top margin; the max-height
+       bound above follows them. */
+    --feedback-inset-top: 8px;
+    --feedback-inset-bottom: 56px;
+  }
+
+  /* Buttons stay side-by-side (flex row) even on narrow screens;
+     the default flex-wrap on .feedback-popup-foot lets them wrap
+     when three won't fit. */
+}

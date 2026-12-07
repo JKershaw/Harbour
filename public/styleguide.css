@@ -1,0 +1,342 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Style Guide page (LIN-457, Phase 0C)
+   Scoped layout for the static token-reference / visual-regression baseline.
+   Uses only :root tokens — no new colors or magic numbers introduced here. */
+
+.styleguide-content {
+  max-width: 60rem;
+}
+
+.styleguide-content .sg-intro {
+  margin-bottom: var(--space-5);
+  /* LIN-3958: the lede is human prose, so the sans face in --fg-dim. The Plain prose rule does not reach it
+     (it is classed), so the face is set here. */
+  font-family: var(--font-content);
+  color: var(--muted);
+}
+
+.sg-name {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+}
+
+.sg-value {
+  display: block;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Grid of swatch figures (color / radius / elevation) */
+.sg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-4);
+}
+
+.sg-swatch {
+  margin: 0;
+}
+
+.sg-swatch figcaption {
+  margin-top: var(--space-2);
+}
+
+.sg-chip {
+  width: 100%;
+  height: 3.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.sg-chip--border {
+  border-style: solid;
+  border-width: 3px;
+  background: var(--card);
+}
+
+.sg-box {
+  width: 100%;
+  height: 3.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+/* Vertical stacks (typography, spacing, glyphs) */
+.sg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sg-font-row,
+.sg-glyph-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.sg-font-sample {
+  margin: 0;
+  margin-left: 0;
+  color: var(--text);
+  flex: 1;
+}
+
+.sg-space-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sg-space-bar {
+  height: var(--space-3);
+  background: var(--blue);
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+
+.sg-glyph {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-lg);
+}
+
+.sg-glyph-label {
+  font-family: var(--font-content);
+  color: var(--text);
+  min-width: 8rem;
+}
+
+/* Z-index demo: offset, overlapping cards proving stacking order */
+.sg-z-stack {
+  position: relative;
+  height: 9rem;
+}
+
+.sg-z-card {
+  position: absolute;
+  width: 9rem;
+  padding: var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.sg-tree {
+  margin-top: var(--space-3);
+  font-family: var(--font-structural);
+  color: var(--muted);
+  background: var(--inset);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+/* Buttons & inputs — leaf-component catalog (rendered in the default theme) */
+.sg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* A live Settings sample (LIN-3950): the piece's own builder, drawn as a block, not a grid. */
+.settings-shell.sg-settings-sample {
+  display: block;
+}
+
+/* One button look and its class string (LIN-3950): the caption sits under the sample. */
+.sg-look-sample {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.sg-look-sample code {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Themes (LIN-484): each theme panel paints its own surface via the .theme-*
+   hook, so the same components below resolve their tokens to that theme. Laid
+   out side-by-side for at-a-glance comparison of theme impact. */
+.sg-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4);
+}
+
+.sg-theme-panel {
+  /* bg/fg come from the .theme-* class (or :root for the default panel). */
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sg-theme-label {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin: 0;
+}
+
+/* A compact swatch row inside each theme panel */
+.sg-theme-swatches {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sg-theme-swatches > span {
+  flex: 1;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.sg-theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* =============================================================================
+   Theme S2 primitive + iconography demos (LIN-786)
+   ============================================================================= */
+.sg-primitive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+
+.sg-primitive-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.sg-primitive-tag {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+.sg-primitive-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sg-primitive-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sg-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+}
+
+.sg-icon-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.25rem;  /* scale the 1em icon up for the reference grid */
+  color: var(--text);
+}
+
+.sg-icon-cell .sg-name {
+  font-size: var(--font-size-sm);
+}
+
+/* Settings pieces anatomy (LIN-3890): one definition list per piece. */
+.sg-settings-anatomy-list {
+  display: grid;
+  /* LIN-4664: minmax(0, 1fr), not the implicit auto column, so a long anatomy line wraps inside 390px. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.sg-settings-piece-name {
+  margin: 0 0 var(--space-2);
+}
+
+.sg-settings-anatomy {
+  display: grid;
+  /* LIN-4664: the label column fits its words up to 40% and then wraps, and the text column may shrink below its
+     words, so a long label (the question card's outcomes) no longer pushes its text past 390px. */
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+/* LIN-3958: the labels (Purpose, Parts, Sizes…) and their text are human prose, so the sans face in --fg-dim.
+   The list is classed, so the Plain prose rule does not reach it and the face is set here. */
+.sg-settings-anatomy dt {
+  font-size: var(--font-size-sm);
+}
+
+.sg-settings-anatomy dt,
+.sg-settings-anatomy dd {
+  font-family: var(--font-content);
+  color: var(--muted);
+}
+
+.sg-settings-anatomy dd {
+  margin: 0;
+}
+
+/* LIN-3962: each decision-panel sample has its own caption, and the next sample sits a row lower, so two samples never
+   read as one panel. */
+.sg-decision-sample {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.sg-decision-sample + .sg-decision-sample {
+  margin-top: var(--space-4);
+}
+
+.sg-decision-caption {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* LIN-3952: the pending bar sticks to the foot of Models while anything is staged. Its sample sits in a frame, not at the
+   foot of the page, so it stays where it is drawn. */
+.sg-pending-sample .models-save {
+  position: static;
+}
+
+/* LIN-4551: the question card's samples, drawn by its own renderer (lib/question-record-card.js); the card's look is style.css's. */
+.sg-qcard-samples {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  max-width: 48rem;
+}
+.sg-qcard-sample-tag {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}

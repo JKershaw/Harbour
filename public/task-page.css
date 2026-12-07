@@ -1,0 +1,353 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Task page (LIN-3329, Subtask B of LIN-3324).
+ *
+ * Rides session.css for the shared step-row face (`.sess-run*`) and page frame
+ * (`.sess-page`, `.sess-section`, `.sess-kv`); this file holds only what is the
+ * task page's own. Anything the task page hides of the lifted face is hidden
+ * HERE, never by changing `renderStepFace`, so the run page stays byte-identical.
+ * Theme tokens only, AA-safe `-dim` text companions for coloured text.
+ */
+
+/* ── The answer: status pill + one sentence ─────────────────────────────── */
+.task-ident {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--muted);
+  margin-right: 0.35rem;
+}
+.task-status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.task-status-pill { flex-shrink: 0; }
+.task-sentence {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  line-height: 1.45;
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+
+.task-ext { color: var(--brand-dim); text-underline-offset: 2px; }
+
+/* ── Pull request: the justification, then one clear button (LIN-3356) ─────
+   Everything here is the content face; the shared evidence fragment brings no
+   styles of its own, so its rows are styled here, scoped to this section. */
+.task-pr-section { font-family: var(--font-content); }
+.task-pr-says { margin: 0 0 var(--space-2h); }
+.task-pr-lead { margin: 0 0 var(--space-1); font-size: var(--font-size-base); font-weight: 600; line-height: 1.4; }
+.task-pr-detail { margin: 0; font-size: var(--font-size-base); line-height: 1.5; color: var(--muted); }
+.task-pr-section .rev-closeout { display: grid; gap: var(--space-2); justify-items: start; margin: 0 0 var(--space-2h); }
+.task-pr-section .rev-closeout p { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
+.task-pr-section .rev-closeout-actions { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); width: 100%; }
+/* The Merge press is the shared primary button (LIN-3975): `btn btn--primary`, set by the task page's close-out box. */
+.task-pr-section .rev-closeout-actions a { font-size: var(--font-size-sm); color: var(--brand-dim); text-align: center; }
+.task-pr-raw { font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+.task-pr-raw .rev-row { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: 0.15rem 0; }
+.task-pr-raw .rev-row-label { color: var(--muted); min-width: 4.5rem; }
+.task-pr-raw .rev-row-body { min-width: 0; }
+.task-pr-raw a { color: var(--brand-dim); }
+
+/* ── Description and comments (LIN-3975) ───────────────────────────────────── */
+/* A long description is cut at about a dozen lines and fades out; "Read all of it" removes the cut. */
+.task-description { margin-bottom: var(--space-3); }
+.task-md--cut { max-height: 14em; overflow: hidden; position: relative; }
+.task-md--cut::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3em;
+  background: linear-gradient(to bottom, transparent, var(--card));
+  pointer-events: none;
+}
+.task-md-more { margin-top: var(--space-2); }
+
+/* ── Task details (closed to start with) ─────────────────────────────────── */
+.task-details { margin: var(--space-4) 0; }
+.task-chat-fold { margin-bottom: var(--space-4); }
+.task-details .sess-v { min-width: 0; overflow-wrap: anywhere; }
+.task-refs { margin-top: 0.6rem; }
+.task-refs-label {
+  display: block;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+/* LIN-4616: the reference list rules (.task-ref-*) moved to stage-track.css, which Home loads too. */
+
+/* ── Share controls (LIN-3330, owner only) ───────────────────────────────── */
+.task-share { margin: var(--space-4) 0; }
+.task-share-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.task-share-label { font-family: var(--font-content); color: var(--muted); }
+/* The share buttons are the shared quiet button (`btn btn--quiet`, LIN-3975). */
+.task-share-note { font-size: var(--font-size-sm); color: var(--muted); }
+.task-share-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 0.6rem;
+}
+.task-share-new-label { font-size: var(--font-size-sm); color: var(--muted); }
+.task-share-url {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  flex: 1 1 14rem;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+.task-share-list { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.task-share-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--font-size-sm);
+  padding: 0.2rem 0;
+}
+.task-share-when { font-family: var(--font-structural); color: var(--muted); }
+.task-share-gone { color: var(--muted); }
+
+@media (max-width: 720px) {
+  .task-share-row { flex-wrap: wrap; }
+}
+
+/* ── Desktop: the page placed by named areas (LIN-3356) ──────────────────────
+   Source order is the phone order (answer, ruling card, run control, stages, PR, docs, …);
+   LIN-4106: the ruling card is placed before the run control on desktop too, as the DOM has it ("Runs on" and "Another step"
+   come after the question);
+   desktop only places it. A plain column: not sticky, no scroll area of its own.
+   LIN-3975: named areas, not row numbers, so the run control (or the next-step line) and a
+   question card cannot shift a section out of place. */
+@media (min-width: 1024px) {
+  .sess-page.task-page {
+    max-width: 1200px;
+    display: grid;
+    /* LIN-4537: one column. The brief and recap column beside the stages retired with the model-written brief. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "answer"
+      "question"
+      "run"
+      "subtasks"
+      "records"
+      "stages"
+      "timeline"
+      "pr"
+      "docs"
+      "details"
+      "share";
+    align-items: start;
+  }
+  .sess-page.task-page > .task-answer { grid-area: answer; }
+  .sess-page.task-page > .task-run,
+  .sess-page.task-page > .task-next { grid-area: run; }
+  .sess-page.task-page > .task-question { grid-area: question; }
+  /* LIN-4616: a parent's subtasks sit right under the run area, above Records. */
+  .sess-page.task-page > .task-subtasks-section { grid-area: subtasks; }
+  .sess-page.task-page > .task-stages { grid-area: stages; }
+  /* LIN-4494: the Records section sits under the run line. */
+  .sess-page.task-page > .task-records { grid-area: records; }
+  /* LIN-4405: "Steps on one clock" sits beneath the Stages. */
+  .sess-page.task-page > .task-timeline { grid-area: timeline; }
+  .sess-page.task-page > .task-pr-section { grid-area: pr; }
+  .sess-page.task-page > .task-docs { grid-area: docs; }
+  .sess-page.task-page > .task-details { grid-area: details; }
+  .sess-page.task-page > .task-share { grid-area: share; }
+}
+
+/* LIN-4555: a member's or a reader's one "next" line (lib/render-task-page.js renderNextLine) keeps the sections' rhythm below
+   it (.sess-section, session.css): as a bare <p> it had no margin, and the Records heading touched it. */
+.task-next { margin-bottom: var(--space-5); }
+
+/* LIN-3975: a step still ahead is one quiet line, not a dashed box. */
+.task-stage-ahead { list-style: none; padding: var(--space-1) 0; font-size: var(--font-size-base); color: var(--muted); }
+.task-stage-ahead .task-stage-name { color: var(--text); }
+/* LIN-3975: an attempt's link to its run page, and the line that says it cannot be opened. */
+.task-stage-run { margin-left: var(--space-2); font-size: var(--font-size-sm); white-space: nowrap; }
+/* LIN-4009: the link is brand, like `.task-page-link`, not the browser's default blue (the unlinked span keeps its muted colour). */
+a.task-stage-run { color: var(--brand-dim); text-decoration: none; }
+a.task-stage-run:hover { text-decoration: underline; }
+
+/* LIN-4107 beat 3 addendum (ruling A): a nested element draws a size off the token set in two ways. An em token inside an
+   em-sized parent compounds (13.6px x 0.85 = 11.56px), and the browser's default heading sizes (h2 1.5em, h3 1.17em) are
+   not tokens. Each rule below resets the nested element to inherit (its parent's computed size) or to the lg token, scoped to
+   the task page's selectors. A code span keeps the structural face: Chrome scales the generic monospace family to 13/16 of
+   its parent when the size is inherited, so the face is set with the size. The shared --font-size-* tokens are unchanged,
+   so no other page's sizes move. */
+.opened-task-change { font-size: inherit; }
+.task-stage-session-line .task-stage-run { font-size: inherit; }
+.sess-v code { font-family: var(--font-structural); font-size: inherit; }
+.task-description .section-header { font-size: var(--font-size-lg); }
+.task-md h2, .task-md h3 { font-size: var(--font-size-lg); }
+
+/* ── Steps on one clock (LIN-4405) ──────────────────────────────────────
+   Every position is a percentage the server computed (lib/task-timeline.js);
+   nothing here measures. Phone first: the label sits above a full-width
+   track, on the same clock as every other lane. From 600px a label column
+   sits beside each track. Working time is a solid bar; held or waiting time
+   is a thin line; unknown working times are an outline, never a bar. */
+.tl { font-family: var(--font-content); }
+.tl-summary-line { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); color: var(--muted); }
+.tl-note { margin: 0 0 var(--space-1); font-size: var(--font-size-sm); color: var(--muted); }
+.tl-empty { margin: 0; }
+.tl-lanes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tl-lane { border-bottom: 1px solid var(--line-soft); }
+.tl-summary,
+.tl-axis { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-items: center; }
+.tl-summary { cursor: pointer; list-style: none; padding: var(--space-1) 0; }
+.tl-summary::-webkit-details-marker { display: none; }
+.tl-summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tl-label { display: flex; flex-direction: column; min-width: 0; }
+.tl-name { font-size: var(--font-size-sm); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.tl-name::before { content: '▸ '; color: var(--muted); font-weight: 400; }
+.tl-details[open] .tl-name::before { content: '▾ '; }
+.tl-meta { font-size: var(--font-size-sm); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.tl-track { position: relative; display: block; height: 1.25rem; min-width: 0; }
+.tl-track > span { position: absolute; display: block; }
+.tl-break { top: 0; bottom: 0; background: repeating-linear-gradient(135deg, transparent 0 3px, var(--line-soft) 3px 5px); }
+.tl-line { top: 50%; height: 2px; margin-top: -1px; background: var(--slate); opacity: 0.7; }
+.tl-line--unknown { top: 20%; height: 60%; margin-top: 0; background: transparent; border: 1px dashed var(--slate); opacity: 1; }
+.tl-seg { top: 20%; height: 60%; background: var(--brand); border-radius: 2px; }
+.tl-tick { top: 0; height: 100%; width: 2px; margin-left: -1px; background: var(--amber); }
+.tl-tick--bare { background: var(--slate); }
+.tl-merge { top: -2px; bottom: -2px; width: 0; border-left: 2px solid var(--green); }
+.tl-clip { top: 50%; width: 0; height: 0; margin-top: -4px; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.tl-clip--start { border-right: 6px solid var(--slate); margin-left: -6px; }
+.tl-clip--end { border-left: 6px solid var(--slate); }
+.tl-open-end { top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--brand); }
+.tl-body { padding: 0 0 var(--space-2) var(--space-3); }
+.tl-dispatches { margin: 0; padding: 0 0 0 var(--space-2); font-size: var(--font-size-sm); line-height: 1.5; color: var(--muted); }
+.tl-dispatch { overflow-wrap: anywhere; }
+.tl-axis { margin: 0 0 var(--space-1); }
+.tl-axis-pad { display: none; }
+.tl-axis-track { position: relative; display: block; height: 2.6rem; font-size: var(--font-size-sm); color: var(--muted); }
+.tl-axis-start { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.tl-axis-end { position: absolute; right: 0; top: 1.3rem; white-space: nowrap; }
+.tl-axis-break { position: absolute; top: 0; white-space: nowrap; display: flex; justify-content: center; }
+.tl-axis-merge { position: absolute; bottom: 0; height: 0.4rem; width: 0; border-left: 2px solid var(--green); }
+.tl-legend { margin: var(--space-2) 0 0; font-size: var(--font-size-sm); color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; align-items: center; }
+.tl-legend-item { white-space: nowrap; }
+.tl-key { display: inline-block; vertical-align: middle; margin-right: 0.3rem; }
+.tl-key--seg { width: 14px; height: 8px; background: var(--brand); border-radius: 2px; }
+.tl-key--line { width: 14px; height: 2px; background: var(--slate); }
+.tl-key--tick { width: 2px; height: 10px; background: var(--amber); }
+.tl-key--merge { width: 0; height: 10px; border-left: 2px solid var(--green); }
+@media (min-width: 600px) {
+  .tl-summary,
+  .tl-axis { grid-template-columns: minmax(11rem, 17rem) minmax(0, 1fr); gap: var(--space-2); }
+  .tl-axis-pad { display: block; }
+  .tl-axis-track { height: 1.3rem; }
+  .tl-axis-end { top: 0; }
+}
+
+/* LIN-4494: the Records section on a task page (lib/render-task-records.js). */
+.task-records-mount { display: grid; gap: var(--space-3); }
+.task-records-kind-title { font-size: var(--font-size-sm); color: var(--muted); margin: 0 0 var(--space-1); }
+.task-records-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.task-record { border-left: 2px solid var(--line); padding: var(--space-1) var(--space-2); }
+.task-record-head, .task-record-meta, .task-record-flag { font-size: var(--font-size-sm); color: var(--muted); }
+.task-record-state { color: var(--text); }
+.task-record-preview { color: var(--text); margin: var(--space-1) 0; }
+.task-record-flag { color: var(--amber); }
+.task-record-flag--note { color: var(--muted); }
+.task-record-ticket { color: var(--brand-dim); text-underline-offset: 2px; }
+.task-record-noticket { color: var(--muted); font-style: italic; }
+/* LIN-4554: the record-writing tools sit in closed folds, the owner's (and an acting member's) tools rather than the first thing
+   under the question: one "Add a record" fold after the list (with "Replace the request" once the task exists, LIN-4760), one "End" fold on each open record. Phone-first: each control
+   is full width with a 44px tap target; from 600px the forms sit in a row at the page's control size. */
+.task-records-tools { border-top: 1px solid var(--line); padding-top: var(--space-1); }
+.task-record-tools { margin-top: var(--space-1); }
+.task-records-tools > summary,
+.task-record-tools > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--font-size-sm);
+  color: var(--brand-dim);
+}
+.task-records-tools > summary::-webkit-details-marker,
+.task-record-tools > summary::-webkit-details-marker { display: none; }
+.task-records-tools > summary::before,
+.task-record-tools > summary::before { content: "▸"; color: var(--muted); }
+.task-records-tools[open] > summary::before,
+.task-record-tools[open] > summary::before { content: "▾"; }
+.task-records-tools > summary:focus-visible,
+.task-record-tools > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.task-record-form { display: grid; gap: var(--space-2); margin: var(--space-1) 0 var(--space-2); }
+.task-record-form label { display: grid; gap: 2px; font-size: var(--font-size-sm); color: var(--muted); min-width: 0; }
+/* Form controls take the type scale, not the browser's default control size (LIN-4107: the token sizes only). */
+.task-record-form input, .task-record-form select, .task-record-form button { font: inherit; }
+.task-record-form input,
+.task-record-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.task-record-form .btn { min-height: 44px; justify-self: start; }
+@media (min-width: 600px) {
+  .task-records-tools > summary,
+  .task-record-tools > summary { min-height: 32px; }
+  .task-record-form { display: flex; flex-wrap: wrap; align-items: flex-end; }
+  .task-record-form input,
+  .task-record-form select { width: auto; min-height: 32px; }
+  /* A take-over choice names a record by its words, which can be long: the select stays a control, not a row. */
+  .task-record-form select { max-width: 20rem; }
+  .task-record-form .btn { min-height: 32px; }
+}
+/* LIN-4760: the request is many lines; its form stays a column at every width, the textarea as wide as the form. */
+.task-record-form--asked { display: grid; }
+.task-record-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+.task-records-asked-note { margin: 0; font-size: var(--font-size-sm); color: var(--muted); }
+.task-records-refused { color: var(--amber); }
+.task-records-none { color: var(--muted); }
+
+
+/* LIN-4563: the identifier is the line under the frame's h1 (the page header's subtitle); it reads at that line's size, not
+   the sm token nested inside it (0.85em of the line's 0.9em compounds to 12.24px). */
+.frame-head .task-ident { font-size: inherit; }
+
+/* LIN-4563: in the frame (lib/components/frame.js), the page's body takes the frame's one left edge and width
+   (public/frame.css .frame-main), not a centred column of its own. The way back and the h1 are the frame's. */
+.frame-main > .sess-page.task-page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}

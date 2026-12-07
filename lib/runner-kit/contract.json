@@ -1,0 +1,1355 @@
+{
+  "version": 3,
+  "note": "LIN-3451: Simple Dispatcher is the reference; each row pins sd plus kit and/or harbour (LIN-4384), and a column that differs from sd carries a difference. Test fixture only: the kit never loads this file. Byte-copied to simple-dispatcher test/fixtures/runner-contract.json. LIN-4475: `session` is running | finished | stopped | none; the retired `live` is gone. `[done]` is the runner's own post, read by Harbour only, so it has no report row: SD's pinReport asserts both of its readings against one sd value, and they differ on a [done] line. Harbour's reading is pinned in tests/unit/lin-4375-session-pr-wins.test.js. The kit's ledger also has a `lost` state that no session value names: resolveFollowUp refuses it as it refuses none, so the vocabulary leaves it out. LIN-4475 `fold` (W8): per request, the kit transcript fold (runner.mjs transcriptRequestRecords) against Simple Dispatcher's walkRequestRecords. It compares requestId, model, at and the five token fields, in first-seen order, rendered as one JSON array per side: an absent value renders null, a \"\" stays \"\", an absent token field is 0. It excludes harness, agent, effort, the skipped counts, and SD's attribution of one request across several transcripts. Its corpus rows name the eight files in tests/fixtures/runner-kit/transcript-corpus by id and sha256; its inline rows carry their own lines. LIN-4557 `keyed-feedback`: one assistant-text post through each side's sender, Harbour answering from item.replies in order (the last repeats), then one later attempt. The clause is \"<outcome>; posts <n>; keys <distinct>\": acknowledged (nothing left queued), dropped (a 404 is final), rejected (any other 4xx: set aside loudly, not retried) or queued; a retry carries the same key, which Harbour stores once (LIN-4556). LIN-4561: the kit's column is its own keyed sender (runner.mjs relayWords, a run's words from its subagent's transcript), driven the same way: one `wait` pass, then one later one. LIN-4559 `agent-text`: a child agent's words (a subagent of the run, simple-dispatcher's subagents/agent-<id>.jsonl) posted on the run's own row as kind agent-text with `agent` naming the child. Read by Harbour only (the kit posts none: its subagents are the runs). The clause is \"stored as agent-text from <agent>, tagged|untagged; ends, wakes and closes nothing\" or \"refused 400 (agent is required)\": the entry Harbour stores and whether any reader takes it as the run's terminal, wake or lineage close. Harbour drops a child entry's stepId, so it is always untagged. LIN-4624 (version 2): the step is named `stepId` and a row's reports-to edge `reportsTo`. LIN-4627 (version 3): a runner sends only the new names (LIN-4633 removed Harbour's old-name refusal; an old name is an unknown field). LIN-4768: a follow-up item may carry `queueIfBusy: true`. Both sides leave it unclaimed while its target works: SD while the session is in an active phase (shouldQueueIfBusy, LIN-827), the kit while Harbour reads the target step as `working` or cannot read it (a `running` session reads as `working`). LIN-4717 `setup`: one post per launch (simple-dispatcher launch-setup.js, LIN-4716), kind setup, message \"[setup] \" + JSON (schema 1), keyed setup:<sessionId>:<launchMs>. Read by Harbour only (the kit posts none). The clause is \"stored as <kind|kind-less>, keyed|unkeyed; reads as <launch> <harness>|reads as no setup; quiet|a statement; ends, wakes and closes nothing\": the entry Harbour stores, what its one reader (lib/launch-setup.js) reads from it, whether the transcript and the parked-wait walk take it for bookkeeping (isNonStateEntry), and whether any reader takes it as the run's terminal, wake or lineage close. The kind-less row is the same post as an old Harbour stored it (the unknown kind dropped): it reads by its prefix, so no backfill is needed. A schema the reader does not know reads as no setup.",
+  "rows": [
+    {
+      "area": "halt",
+      "case": "abort row under pause",
+      "halt": {
+        "mode": "pause"
+      },
+      "item": {
+        "route": "abort"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "halt",
+      "case": "abort row under stop",
+      "halt": {
+        "mode": "stop"
+      },
+      "item": {
+        "route": "abort"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "halt",
+      "case": "fresh item under pause",
+      "halt": {
+        "mode": "pause"
+      },
+      "item": {
+        "route": "fresh"
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "halt",
+      "case": "fresh item under stop",
+      "halt": {
+        "mode": "stop"
+      },
+      "item": {
+        "route": "fresh"
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up to a finished session under pause",
+      "halt": {
+        "mode": "pause"
+      },
+      "item": {
+        "route": "follow-up",
+        "session": "finished"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up to a finished session under stop (held)",
+      "halt": {
+        "mode": "stop"
+      },
+      "item": {
+        "route": "follow-up",
+        "session": "finished"
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up with no live session under pause",
+      "halt": {
+        "mode": "pause"
+      },
+      "item": {
+        "route": "follow-up",
+        "session": "none"
+      },
+      "sd": "failed",
+      "kit": "failed"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up with no live session under stop",
+      "halt": {
+        "mode": "stop"
+      },
+      "item": {
+        "route": "follow-up",
+        "session": "none"
+      },
+      "sd": "failed",
+      "kit": "failed"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up to a finished session with no halt",
+      "halt": null,
+      "item": {
+        "route": "follow-up",
+        "session": "finished"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up to a running session with no halt",
+      "halt": null,
+      "item": {
+        "route": "follow-up",
+        "session": "running"
+      },
+      "sd": "failed",
+      "kit": "claimed",
+      "difference": "SD refuses a follow-up to a running session (session-busy): a second --resume would write the transcript while the live process holds it. The kit hands the message to the live subagent, so there is no second writer. A queueIfBusy follow-up is the next row (LIN-4768). This row does not cover force: SD resumes it kill-first; the kit hands it to the live subagent, as here."
+    },
+    {
+      "area": "halt",
+      "case": "queueIfBusy follow-up to a running session with no halt",
+      "halt": null,
+      "item": {
+        "route": "follow-up",
+        "session": "running",
+        "queueIfBusy": true
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "halt",
+      "case": "follow-up to a stopped session with no halt",
+      "halt": null,
+      "item": {
+        "route": "follow-up",
+        "session": "stopped"
+      },
+      "sd": "failed",
+      "kit": "claimed",
+      "difference": "SD refuses a follow-up to a cancelled session (session-stopped) unless a person forces it. Harbour's admission gate owns that refusal (guardRunStopped, lib/dispatch-factory.js), and the kit's stopped rows include subagents that finished (LIN-3675), which the kit continues."
+    },
+    {
+      "area": "halt",
+      "case": "follow-up with no live session with no halt",
+      "halt": null,
+      "item": {
+        "route": "follow-up",
+        "session": "none"
+      },
+      "sd": "failed",
+      "kit": "failed"
+    },
+    {
+      "area": "halt",
+      "case": "unknown halt mode on a fresh item",
+      "halt": {
+        "mode": "drain"
+      },
+      "item": {
+        "route": "fresh"
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "halt",
+      "case": "abort row under an unknown halt mode",
+      "halt": {
+        "mode": "drain"
+      },
+      "item": {
+        "route": "abort"
+      },
+      "sd": "claimed",
+      "kit": "left",
+      "difference": "SD reads an unknown mode as pause, so an abort still flows (pacing.js never defers one); the kit does not guess at a mode it does not know and leaves every item, aborts included. Kept: the kit is unchanged in LIN-3630."
+    },
+    {
+      "area": "halt-text",
+      "case": "line posted on a running row when a stop halt sweeps it",
+      "halt": {
+        "mode": "stop"
+      },
+      "item": {
+        "route": "sweep"
+      },
+      "sd": "[aborted] Cancelled running session <id8> (<phase>).",
+      "kit": "[aborted] Cancelled running session <id8> (stopped by operator).",
+      "difference": "Cosmetic: Harbour reads [aborted] by its prefix only, so the kit keeps its own wording."
+    },
+    {
+      "area": "target",
+      "case": "target cli",
+      "halt": null,
+      "item": {
+        "route": "fresh",
+        "target": "cli"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "target",
+      "case": "target web",
+      "halt": null,
+      "item": {
+        "route": "fresh",
+        "target": "web"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "target",
+      "case": "target dash",
+      "halt": null,
+      "item": {
+        "route": "fresh",
+        "target": "dash"
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "target",
+      "case": "target local",
+      "halt": null,
+      "item": {
+        "route": "fresh",
+        "target": "local"
+      },
+      "sd": "left",
+      "kit": "left"
+    },
+    {
+      "area": "target",
+      "case": "no target (defaults to cli)",
+      "halt": null,
+      "item": {
+        "route": "fresh"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "repo",
+      "case": "no repo on a fresh item",
+      "halt": null,
+      "item": {
+        "route": "fresh"
+      },
+      "sd": "claimed",
+      "kit": "claimed"
+    },
+    {
+      "area": "repo",
+      "case": "repo that resolves, fresh item",
+      "halt": null,
+      "item": {
+        "route": "fresh",
+        "repo": "found"
+      },
+      "sd": "claimed",
+      "kit": "claimed",
+      "difference": "SD resolves a repo to a configured workspace with that folder basename; the kit resolves a directory with that name under its working directory (repoDir)."
+    },
+    {
+      "area": "repo",
+      "case": "repo that does not resolve, fresh item",
+      "halt": null,
+      "item": {
+        "route": "fresh",
+        "repo": "missing"
+      },
+      "sd": "failed",
+      "kit": "failed",
+      "difference": "Same outcome, different text: SD names workspaces.json, the kit names the directory it looked under."
+    },
+    {
+      "area": "repo",
+      "case": "unknown repo on a follow-up",
+      "halt": null,
+      "item": {
+        "route": "follow-up",
+        "session": "finished",
+        "repo": "missing"
+      },
+      "sd": "not-checked",
+      "kit": "not-checked",
+      "difference": "SD refuses an unknown repo only on a fresh item (dispatcher.js reaches assess after the abort and follow-up routes); the kit matches."
+    },
+    {
+      "area": "repo",
+      "case": "unknown repo on an abort",
+      "halt": null,
+      "item": {
+        "route": "abort",
+        "repo": "missing"
+      },
+      "sd": "not-checked",
+      "kit": "not-checked",
+      "difference": "As above: aborts are never repo-checked."
+    },
+    {
+      "area": "cap",
+      "case": "status message over 2000 characters",
+      "halt": null,
+      "item": {
+        "route": "feedback",
+        "kind": "status",
+        "length": 2500
+      },
+      "sd": "truncated",
+      "kit": "truncated"
+    },
+    {
+      "area": "heartbeat",
+      "case": "consumer-level heartbeat field set",
+      "halt": null,
+      "item": {
+        "route": "heartbeat"
+      },
+      "sd": "a consumer may send the fields in lib/consumer-heartbeat.js (HEARTBEAT_FIELDS) every intervalMs to POST /api/dispatch/heartbeat; Harbour reads it as stale after 3 x intervalMs (LIN-1952). Its optional report (isMachineReport: harnesses with id and state, profile, opens, terminal; at most 8 KB, dropped whole if any part fails, the beat kept) is kept per sending key, and a machine whose last beat is older than the nobody-listening limit reads as not seen lately (LIN-4714)",
+      "kit": "sent by wait, once its first poll has answered and then every 60 s, to POST /api/proxy/runner/heartbeat as claude-code-runner (take and status send none); Harbour's parser keeps its report whole: claude-code ready, models opus, sonnet, haiku",
+      "difference": "Both produce (LIN-4722 reverses LIN-3636, whose reasons no longer hold: Harbour keeps a beat's report since LIN-4714, and wait lives up to 25 minutes). SD beats from its own timer on POST /api/dispatch/heartbeat; the kit beats only while `wait` runs, on the runner door, so between waits, while the runner works an item, it reads as not seen lately once the nobody-listening limit passes: the honest reading. The kit's instanceId is per login (runner- and its key's fingerprint), not per process start, so re-armed waits keep one beat doc. Its report names one harness, claude-code, always ready, since wait beats only after a poll answered 200 and any other answer ends the wait (never unknown or needs-login), with the Task-tool aliases it maps as models; it carries no version, profile, opens or terminal (no source; the runner has no terminal), nor heldSessionCount or authStoppedWorkspaces. 'In the cloud' is not reported: the report has no field for it; the beat's consumerKind, claude-code-runner, is what tells a runner's machine from Simple Dispatcher's, and the machine list that shows it is LIN-4721. A beat never ends or delays a wait: it is not awaited, one is in flight at a time with its own timeout, and every failure, a 401 included, is swallowed (only the poll decides the credential). Harbour reads a beat's report (lib/machine-reports.js) to show a machine and its harnesses, never to gate a take. A kit runner still stands aside while another consumer polls the workspace (preConfirmDecision's other-consumer abort), so it never shares one with SD. The kit's runner.heartbeat file is a different thing: a local mtime its broker watches, never sent."
+    },
+    {
+      "area": "auth",
+      "case": "dispatch: rejected (unknown) token",
+      "halt": null,
+      "item": {
+        "surface": "dispatch",
+        "status": 401,
+        "code": "DISPATCH_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "dispatch: expired token",
+      "halt": null,
+      "item": {
+        "surface": "dispatch",
+        "status": 401,
+        "code": "DISPATCH_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "dispatch: missing Authorization header",
+      "halt": null,
+      "item": {
+        "surface": "dispatch",
+        "status": 401,
+        "code": "DISPATCH_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "proxy: rejected (unknown) token",
+      "halt": null,
+      "item": {
+        "surface": "proxy",
+        "status": 401,
+        "code": "PROXY_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "proxy: expired token",
+      "halt": null,
+      "item": {
+        "surface": "proxy",
+        "status": 401,
+        "code": "PROXY_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "proxy: missing Authorization header",
+      "halt": null,
+      "item": {
+        "surface": "proxy",
+        "status": 401,
+        "code": "PROXY_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "exchange: rejected or already-exchanged bootstrap",
+      "halt": null,
+      "item": {
+        "surface": "exchange",
+        "status": 401,
+        "code": "PROXY_TOKEN_INVALID",
+        "retryable": false
+      },
+      "sd": "credential-dead",
+      "kit": "credential",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD latches the workspace dead on a `retryable:false` body (queue.js); the kit's wait returns reason `credential` on any 401. The kit polls /api/proxy/runner/*, SD polls /api/dispatch/poll, so each surface is a row and both sides are driven with the same status."
+    },
+    {
+      "area": "auth",
+      "case": "dispatch: token store failure",
+      "halt": null,
+      "item": {
+        "surface": "dispatch",
+        "status": 503,
+        "code": "DISPATCH_TOKEN_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "5xx",
+      "kit": "error",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD counts a retryable 5xx toward host-wide auto-pause and never latches; the kit's wait returns reason `error` (re-arm), and `login` says Harbour could not check the bootstrap."
+    },
+    {
+      "area": "auth",
+      "case": "proxy: token store failure",
+      "halt": null,
+      "item": {
+        "surface": "proxy",
+        "status": 503,
+        "code": "PROXY_TOKEN_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "5xx",
+      "kit": "error",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD counts a retryable 5xx toward host-wide auto-pause and never latches; the kit's wait returns reason `error` (re-arm), and `login` says Harbour could not check the bootstrap."
+    },
+    {
+      "area": "auth",
+      "case": "exchange: token store failure before the bootstrap is consumed",
+      "halt": null,
+      "item": {
+        "surface": "exchange",
+        "status": 503,
+        "code": "PROXY_TOKEN_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "5xx",
+      "kit": "error",
+      "difference": "LIN-3699: same reply, each side's own vocabulary. SD counts a retryable 5xx toward host-wide auto-pause and never latches; the kit's wait returns reason `error` (re-arm), and `login` says Harbour could not check the bootstrap."
+    },
+    {
+      "area": "report",
+      "case": "one DONE: line naming one PR",
+      "item": {
+        "message": "Opened the PR and CI is green.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/101"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/101",
+      "harbour": "https://github.com/JKershaw/LinearViewer/pull/101"
+    },
+    {
+      "area": "report",
+      "case": "two PRs on one DONE: line: the first PR named on it",
+      "item": {
+        "message": "Both halves are up.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/101 and https://github.com/JKershaw/simple-dispatcher/pull/202"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/101",
+      "harbour": "https://github.com/JKershaw/LinearViewer/pull/101"
+    },
+    {
+      "area": "report",
+      "case": "an indented DONE: line still counts",
+      "item": {
+        "message": "Summary (see https://github.com/JKershaw/LinearViewer/pull/2357):\n  DONE: opened https://github.com/JKershaw/LinearViewer/pull/101"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/101",
+      "harbour": "https://github.com/JKershaw/LinearViewer/pull/101"
+    },
+    {
+      "area": "report",
+      "case": "two DONE: lines: the PR on the newest line",
+      "item": {
+        "message": "DONE: opened https://github.com/JKershaw/LinearViewer/pull/101\n\nThat one was superseded.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/102"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/102",
+      "harbour": "https://github.com/JKershaw/LinearViewer/pull/102"
+    },
+    {
+      "area": "report",
+      "case": "the session's own PR on its DONE: line beats a PR it mentioned more often (LIN-4375)",
+      "item": {
+        "message": "Read https://github.com/JKershaw/LinearViewer/pull/2357 for context.\nAgain https://github.com/JKershaw/LinearViewer/pull/2357, and https://github.com/JKershaw/LinearViewer/pull/2357 once more.\nThe sibling https://github.com/JKershaw/LinearViewer/pull/2357 sets the pattern.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/2359"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/2359",
+      "harbour": "https://github.com/JKershaw/LinearViewer/pull/2359"
+    },
+    {
+      "area": "report",
+      "case": "a DONE: line with an http URL and a #x fragment: SD canonical https, Harbour none",
+      "item": {
+        "message": "Opened the PR.\n\nDONE: http://github.com/JKershaw/LinearViewer/pull/101#x"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/101",
+      "harbour": null,
+      "difference": "SD reads the http scheme and gives the canonical https URL on both its readings; Harbour's PR_URL_RE (lib/run-ledger.js) reads https only, so the report reads no PR."
+    },
+    {
+      "area": "report",
+      "case": "a DONE: line after U+2028: both read the PR",
+      "item": {
+        "message": "Opened the PR and CI is green. DONE: opened https://github.com/JKershaw/LinearViewer/pull/101"
+      },
+      "sd": "https://github.com/JKershaw/LinearViewer/pull/101",
+      "harbour": "https://github.com/JKershaw/LinearViewer/pull/101"
+    },
+    {
+      "area": "sentinel",
+      "case": "one DONE: line",
+      "item": {
+        "message": "Opened the PR and CI is green.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/101"
+      },
+      "sd": "finished",
+      "kit": "finished"
+    },
+    {
+      "area": "sentinel",
+      "case": "a DONE: line naming two PRs",
+      "item": {
+        "message": "Both halves are up.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/101 and https://github.com/JKershaw/simple-dispatcher/pull/202"
+      },
+      "sd": "finished",
+      "kit": "finished"
+    },
+    {
+      "area": "sentinel",
+      "case": "an indented DONE: line still counts",
+      "item": {
+        "message": "Summary (see https://github.com/JKershaw/LinearViewer/pull/2357):\n  DONE: opened https://github.com/JKershaw/LinearViewer/pull/101"
+      },
+      "sd": "finished",
+      "kit": "finished"
+    },
+    {
+      "area": "sentinel",
+      "case": "two DONE: lines",
+      "item": {
+        "message": "DONE: opened https://github.com/JKershaw/LinearViewer/pull/101\n\nThat one was superseded.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/102"
+      },
+      "sd": "finished",
+      "kit": "finished"
+    },
+    {
+      "area": "sentinel",
+      "case": "a DONE: line after text that mentions another PR four times",
+      "item": {
+        "message": "Read https://github.com/JKershaw/LinearViewer/pull/2357 for context.\nAgain https://github.com/JKershaw/LinearViewer/pull/2357, and https://github.com/JKershaw/LinearViewer/pull/2357 once more.\nThe sibling https://github.com/JKershaw/LinearViewer/pull/2357 sets the pattern.\n\nDONE: opened https://github.com/JKershaw/LinearViewer/pull/2359"
+      },
+      "sd": "finished",
+      "kit": "finished"
+    },
+    {
+      "area": "store",
+      "case": "poll: dispatch store fault",
+      "halt": null,
+      "item": {
+        "surface": "poll",
+        "status": 503,
+        "code": "DISPATCH_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "5xx",
+      "kit": "error",
+      "difference": "LIN-3805: the same 503 DISPATCH_STORE_UNAVAILABLE reply (retryable:true), each side's own vocabulary. SD's classifier (halt.js) puts a 5xx without `retryable:false` in its retryable bucket and counts it toward auto-pause; the kit's wait returns reason `error`."
+    },
+    {
+      "area": "store",
+      "case": "take: dispatch store fault",
+      "halt": null,
+      "item": {
+        "surface": "take",
+        "status": 503,
+        "code": "DISPATCH_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "claim-null",
+      "kit": "retry",
+      "difference": "LIN-3805: the same 503 DISPATCH_STORE_UNAVAILABLE reply (retryable:true), each side's own vocabulary. SD's claim() returns null for every non-ok status (queue.js), the same outcome as a 404, and the item is picked up again on a later poll because the row was restored to the queue; the kit's take throws a message that says to retry."
+    },
+    {
+      "area": "store",
+      "case": "feedback: dispatch store fault",
+      "halt": null,
+      "item": {
+        "surface": "feedback",
+        "status": 503,
+        "code": "DISPATCH_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "retried",
+      "kit": "retry",
+      "difference": "LIN-3805: the same 503 DISPATCH_STORE_UNAVAILABLE reply (retryable:true), each side's own vocabulary. SD retries 408/429/5xx within its budget (feedback.js isRetryableResult); the kit's post throws a message that says to retry."
+    },
+    {
+      "area": "store",
+      "case": "status: dispatch store fault",
+      "halt": null,
+      "item": {
+        "surface": "status",
+        "status": 503,
+        "code": "DISPATCH_STORE_UNAVAILABLE",
+        "retryable": true
+      },
+      "sd": "not read",
+      "kit": "unreadable",
+      "difference": "LIN-3805: the same 503 DISPATCH_STORE_UNAVAILABLE reply (retryable:true), each side's own vocabulary. The kit reads GET /api/proxy/dispatch/:id for settled evidence (LIN-3676): a 503 is `unreadable` (defer, post nothing), unlike a 404 which is `gone`. SD does not read it."
+    },
+    {
+      "area": "exchange",
+      "case": "429 with Retry-After: 1, then a token",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "1"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "token; fetches 2; waits 1s",
+      "kit": "token; fetches 2; waits 1s"
+    },
+    {
+      "area": "exchange",
+      "case": "429 with Retry-After: 60 (the cap), then a token",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "60"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "token; fetches 2; waits 60s",
+      "kit": "token; fetches 2; waits 60s"
+    },
+    {
+      "area": "exchange",
+      "case": "429 twice with Retry-After: 1, then a token (the last allowed retry)",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "1"
+          },
+          {
+            "status": 429,
+            "retryAfter": "1"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "token; fetches 3; waits 1s, 1s",
+      "kit": "token; fetches 3; waits 1s, 1s"
+    },
+    {
+      "area": "exchange",
+      "case": "429 with Retry-After: 1 on every attempt (the retry cap)",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "1"
+          }
+        ]
+      },
+      "sd": "refused HTTP 429; fetches 3; waits 1s, 1s",
+      "kit": "refused HTTP 429; fetches 3; waits 1s, 1s"
+    },
+    {
+      "area": "exchange",
+      "case": "429 with Retry-After: 61 (over the cap)",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "61"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused HTTP 429; fetches 1; waits none",
+      "kit": "refused HTTP 429; fetches 1; waits none"
+    },
+    {
+      "area": "exchange",
+      "case": "429 with no Retry-After",
+      "item": {
+        "replies": [
+          {
+            "status": 429
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused HTTP 429; fetches 1; waits none",
+      "kit": "refused HTTP 429; fetches 1; waits none"
+    },
+    {
+      "area": "exchange",
+      "case": "429 with an HTTP-date Retry-After",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "Wed, 21 Oct 2026 07:28:00 GMT"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused HTTP 429; fetches 1; waits none",
+      "kit": "refused HTTP 429; fetches 1; waits none"
+    },
+    {
+      "area": "exchange",
+      "case": "429 with a fractional Retry-After (1.5)",
+      "item": {
+        "replies": [
+          {
+            "status": 429,
+            "retryAfter": "1.5"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused HTTP 429; fetches 1; waits none",
+      "kit": "refused HTTP 429; fetches 1; waits none"
+    },
+    {
+      "area": "exchange",
+      "case": "503 with Retry-After: 1 (the bootstrap may be spent)",
+      "item": {
+        "replies": [
+          {
+            "status": 503,
+            "retryAfter": "1"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused HTTP 503; fetches 1; waits none",
+      "kit": "refused HTTP 503; fetches 1; waits none"
+    },
+    {
+      "area": "exchange",
+      "case": "401 (the bootstrap is already spent)",
+      "item": {
+        "replies": [
+          {
+            "status": 401
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused HTTP 401; fetches 1; waits none",
+      "kit": "refused HTTP 401; fetches 1; waits none"
+    },
+    {
+      "area": "exchange",
+      "case": "connection reset (the bootstrap may be spent)",
+      "item": {
+        "replies": [
+          {
+            "error": "ECONNRESET"
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "refused: no connection; fetches 1; waits none",
+      "kit": "refused: no connection; fetches 1; waits none"
+    },
+    {
+      "area": "forward",
+      "case": "a forwarded 429 carries Retry-After and RateLimit-* and is not retried",
+      "item": {
+        "exchange": [
+          {
+            "status": 200
+          }
+        ],
+        "upstream": {
+          "status": 429,
+          "headers": {
+            "retry-after": "17",
+            "ratelimit-limit": "60",
+            "ratelimit-remaining": "0",
+            "ratelimit-reset": "17",
+            "ratelimit-policy": "60;w=60"
+          }
+        }
+      },
+      "sd": "429; retry-after 17, ratelimit-limit 60, ratelimit-remaining 0, ratelimit-reset 17, ratelimit-policy 60;w=60; upstream calls 1",
+      "kit": "429; retry-after 17, ratelimit-limit 60, ratelimit-remaining 0, ratelimit-reset 17, ratelimit-policy 60;w=60; upstream calls 1"
+    },
+    {
+      "area": "forward",
+      "case": "a forwarded 200 carries RateLimit-*",
+      "item": {
+        "exchange": [
+          {
+            "status": 200
+          }
+        ],
+        "upstream": {
+          "status": 200,
+          "headers": {
+            "ratelimit-limit": "60",
+            "ratelimit-remaining": "57",
+            "ratelimit-reset": "40",
+            "ratelimit-policy": "60;w=60"
+          }
+        }
+      },
+      "sd": "200; ratelimit-limit 60, ratelimit-remaining 57, ratelimit-reset 40, ratelimit-policy 60;w=60; upstream calls 1",
+      "kit": "200; ratelimit-limit 60, ratelimit-remaining 57, ratelimit-reset 40, ratelimit-policy 60;w=60; upstream calls 1"
+    },
+    {
+      "area": "forward",
+      "case": "the exchange is refused 429 (Retry-After: 1) on every attempt",
+      "item": {
+        "exchange": [
+          {
+            "status": 429,
+            "retryAfter": "1"
+          }
+        ]
+      },
+      "sd": "the agent's request is answered 429; retry-after 1",
+      "kit": "start fails naming HTTP 429 and Retry-After: 1",
+      "difference": "LIN-4378: each side answers whoever asked for the exchange. The kit exchanges once in `start`, before the broker serves any agent request, so the runner that called `start` gets the refusal (an error naming HTTP 429 and the wait) and can start again. SD exchanges lazily on the agent's first request, so that request is answered 429 with its Retry-After. Neither turns the 429 into a generic failure."
+    },
+    {
+      "area": "fold",
+      "case": "corpus haiku-over-100k/final",
+      "item": {
+        "id": "haiku-over-100k/final",
+        "sha256": "d2cfd639d38d41cfddaaf94dc45678d767933327ea73ac082551524a40df0df8"
+      },
+      "sd": "[[\"msg_hk_1\",\"claude-haiku-5-5\",\"2026-11-02T09:01:00.000Z\",40000,800,5000,1000,30000],[\"msg_hk_2\",\"claude-haiku-5-5\",\"2026-11-02T09:03:00.000Z\",3000,1500,2000,0,120000],[\"msg_hk_3\",\"claude-haiku-5-5\",\"2026-11-02T09:05:00.000Z\",1200,600,0,0,110000]]",
+      "kit": "[[\"msg_hk_1\",\"claude-haiku-5-5\",\"2026-11-02T09:01:00.000Z\",40000,800,5000,1000,30000],[\"msg_hk_2\",\"claude-haiku-5-5\",\"2026-11-02T09:03:00.000Z\",3000,1500,2000,0,120000],[\"msg_hk_3\",\"claude-haiku-5-5\",\"2026-11-02T09:05:00.000Z\",1200,600,0,0,110000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus killed-before-stop/final",
+      "item": {
+        "id": "killed-before-stop/final",
+        "sha256": "5b666d76bb1d5d865ce819a8124570b68223812d43eef1f01f34abd2a1a64d54"
+      },
+      "sd": "[[\"msg_kl_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",5000,400,0,0,20000],[\"msg_kl_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",2500,260,3000,0,25000]]",
+      "kit": "[[\"msg_kl_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",5000,400,0,0,20000],[\"msg_kl_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",2500,260,3000,0,25000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus mixed-model/final",
+      "item": {
+        "id": "mixed-model/final",
+        "sha256": "27515938e6b28e6e4790974409bb3b95e2fae70148096598469cdd12ed42668b"
+      },
+      "sd": "[[\"msg_mx_1\",\"claude-opus-5\",\"2026-11-02T09:01:00.000Z\",20000,2000,0,0,50000],[\"msg_mx_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",9000,1200,4000,0,60000],[\"msg_mx_3\",\"claude-opus-5\",\"2026-11-02T09:05:00.000Z\",500,900,0,0,130000],[\"msg_mx_4\",\"claude-haiku-5-5\",\"2026-11-02T09:07:00.000Z\",2000,100,0,0,1000]]",
+      "kit": "[[\"msg_mx_1\",\"claude-opus-5\",\"2026-11-02T09:01:00.000Z\",20000,2000,0,0,50000],[\"msg_mx_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",9000,1200,4000,0,60000],[\"msg_mx_3\",\"claude-opus-5\",\"2026-11-02T09:05:00.000Z\",500,900,0,0,130000],[\"msg_mx_4\",\"claude-haiku-5-5\",\"2026-11-02T09:07:00.000Z\",2000,100,0,0,1000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus reap-tail/atReap",
+      "item": {
+        "id": "reap-tail/atReap",
+        "sha256": "c9fae74c8fdbcaa68b10801089881e3dcd418a0a1d834ec99eebf49a049cc70a"
+      },
+      "sd": "[[\"msg_rt_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",4000,500,0,0,10000],[\"msg_rt_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",1800,220,0,0,14000],[\"msg_rt_3\",\"claude-sonnet-5\",\"2026-11-02T09:05:00.000Z\",1900,130,0,0,15000]]",
+      "kit": "[[\"msg_rt_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",4000,500,0,0,10000],[\"msg_rt_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",1800,220,0,0,14000],[\"msg_rt_3\",\"claude-sonnet-5\",\"2026-11-02T09:05:00.000Z\",1900,130,0,0,15000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus reap-tail/atStop",
+      "item": {
+        "id": "reap-tail/atStop",
+        "sha256": "6d240de4e769912117310886fb2d6faacddfdea438175a760eb0e8b6a4a49376"
+      },
+      "sd": "[[\"msg_rt_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",4000,500,0,0,10000],[\"msg_rt_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",1800,220,0,0,14000]]",
+      "kit": "[[\"msg_rt_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",4000,500,0,0,10000],[\"msg_rt_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",1800,220,0,0,14000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus resumed-across-deploy/earlier",
+      "item": {
+        "id": "resumed-across-deploy/earlier",
+        "sha256": "3dfaadc20d6a2daed67c371f77c4f603d5d0ff663dc2caa8dcfdcc9c7461df35"
+      },
+      "sd": "[[\"msg_rd_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",3000,350,0,0,6000],[\"msg_rd_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",2200,240,1500,0,8000]]",
+      "kit": "[[\"msg_rd_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",3000,350,0,0,6000],[\"msg_rd_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",2200,240,1500,0,8000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus resumed-across-deploy/later",
+      "item": {
+        "id": "resumed-across-deploy/later",
+        "sha256": "e6c08e5dfc16bfda2046713db499076e5256a1c081cbfab1fede4090d807bafe"
+      },
+      "sd": "[[\"msg_rd_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",3000,350,0,0,6000],[\"msg_rd_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",2200,240,1500,0,8000],[\"msg_rd_3\",\"claude-sonnet-5\",\"2026-11-02T09:11:00.000Z\",1200,420,0,0,15000],[\"msg_rd_4\",\"claude-sonnet-5\",\"2026-11-02T09:13:00.000Z\",900,200,0,0,16000]]",
+      "kit": "[[\"msg_rd_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",3000,350,0,0,6000],[\"msg_rd_2\",\"claude-sonnet-5\",\"2026-11-02T09:03:00.000Z\",2200,240,1500,0,8000],[\"msg_rd_3\",\"claude-sonnet-5\",\"2026-11-02T09:11:00.000Z\",1200,420,0,0,15000],[\"msg_rd_4\",\"claude-sonnet-5\",\"2026-11-02T09:13:00.000Z\",900,200,0,0,16000]]"
+    },
+    {
+      "area": "fold",
+      "case": "corpus synthetic-tail/final",
+      "item": {
+        "id": "synthetic-tail/final",
+        "sha256": "3335c93cfc9dc3de73fea46ce39a3bc6b16ca98cdcb81119524c400b5193d800"
+      },
+      "sd": "[[\"msg_sy_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",3000,300,0,0,15000],[\"msg_sy_2\",\"claude-sonnet-5\",\"2026-11-02T09:05:00.000Z\",1500,250,0,0,16000]]",
+      "kit": "[[\"msg_sy_1\",\"claude-sonnet-5\",\"2026-11-02T09:01:00.000Z\",3000,300,0,0,15000],[\"msg_sy_2\",\"claude-sonnet-5\",\"2026-11-02T09:05:00.000Z\",1500,250,0,0,16000]]"
+    },
+    {
+      "area": "fold",
+      "case": "inline 1: a real line, then a <synthetic> line, under one id",
+      "item": {
+        "lines": [
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:00.000Z",
+            "message": {
+              "id": "msg_1s",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 10,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:01.000Z",
+            "message": {
+              "id": "msg_1s",
+              "model": "<synthetic>",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 250,
+                "output_tokens": 40,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 1000
+              }
+            }
+          }
+        ]
+      },
+      "sd": "[[\"msg_1s\",\"claude-sonnet-5\",\"2026-11-02T09:00:00.000Z\",100,10,0,0,0]]",
+      "kit": "[[\"msg_1s\",\"claude-sonnet-5\",\"2026-11-02T09:00:00.000Z\",100,10,0,0,0]]"
+    },
+    {
+      "area": "fold",
+      "case": "inline 2: two models under one id",
+      "item": {
+        "lines": [
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:00.000Z",
+            "message": {
+              "id": "msg_2m",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 10,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:01.000Z",
+            "message": {
+              "id": "msg_2m",
+              "model": "claude-haiku-5-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 120,
+                "output_tokens": 30,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      "sd": "[[\"msg_2m\",\"claude-sonnet-5\",\"2026-11-02T09:00:00.000Z\",120,30,0,0,0]]",
+      "kit": "[[\"msg_2m\",\"claude-sonnet-5\",\"2026-11-02T09:00:00.000Z\",120,30,0,0,0]]"
+    },
+    {
+      "area": "fold",
+      "case": "inline 3: a first line with no model, then a line with one",
+      "item": {
+        "lines": [
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:00.000Z",
+            "message": {
+              "id": "msg_3n",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 10,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:01.000Z",
+            "message": {
+              "id": "msg_3n",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 12,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      "sd": "[[\"msg_3n\",null,\"2026-11-02T09:00:00.000Z\",100,12,0,0,0]]",
+      "kit": "[[\"msg_3n\",null,\"2026-11-02T09:00:00.000Z\",100,12,0,0,0]]"
+    },
+    {
+      "area": "fold",
+      "case": "inline 4: the requestId fallback beside an all-zero request",
+      "item": {
+        "lines": [
+          {
+            "type": "assistant",
+            "requestId": "req_4f",
+            "timestamp": "2026-11-02T09:00:00.000Z",
+            "message": {
+              "role": "assistant",
+              "model": "claude-sonnet-5",
+              "usage": {
+                "input_tokens": 50,
+                "output_tokens": 5,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:01.000Z",
+            "message": {
+              "id": "msg_4z",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      "sd": "[[\"req_4f\",\"claude-sonnet-5\",\"2026-11-02T09:00:00.000Z\",50,5,0,0,0]]",
+      "kit": "[[\"req_4f\",\"claude-sonnet-5\",\"2026-11-02T09:00:00.000Z\",50,5,0,0,0]]"
+    },
+    {
+      "area": "fold",
+      "case": "corner: a first line with model \"\"",
+      "item": {
+        "lines": [
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:00.000Z",
+            "message": {
+              "id": "msg_ca",
+              "model": "",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 10,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:01.000Z",
+            "message": {
+              "id": "msg_ca",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 12,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      "sd": "[[\"msg_ca\",\"\",\"2026-11-02T09:00:00.000Z\",100,12,0,0,0]]",
+      "kit": "[[\"msg_ca\",null,\"2026-11-02T09:00:00.000Z\",100,12,0,0,0]]",
+      "difference": "SD keeps the first line's model \"\" and posts it. The kit reads a model only when it is a non-empty string, so its record has no model. Harbour's intake stores \"\" as a string, so the two differ on the wire."
+    },
+    {
+      "area": "fold",
+      "case": "corner: a first line with timestamp \"\"",
+      "item": {
+        "lines": [
+          {
+            "type": "assistant",
+            "timestamp": "",
+            "message": {
+              "id": "msg_cb",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 10,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "assistant",
+            "timestamp": "2026-11-02T09:00:01.000Z",
+            "message": {
+              "id": "msg_cb",
+              "model": "claude-sonnet-5",
+              "role": "assistant",
+              "usage": {
+                "input_tokens": 100,
+                "output_tokens": 12,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0
+              }
+            }
+          }
+        ]
+      },
+      "sd": "[[\"msg_cb\",\"claude-sonnet-5\",\"\",100,12,0,0,0]]",
+      "kit": "[[\"msg_cb\",\"claude-sonnet-5\",null,100,12,0,0,0]]",
+      "difference": "SD copies the first line's timestamp \"\" raw and posts it. The kit takes at only when it is non-empty, so its record has none. Harbour's intake rejects an empty at (\"at is not a valid time\"), so the two differ on the wire. Named as a leftover for Simple Dispatcher, not fixed here."
+    },
+    {
+      "area": "keyed-feedback",
+      "case": "assistant-text post answered 503, then 200",
+      "halt": null,
+      "item": {
+        "kind": "assistant-text",
+        "replies": [
+          {
+            "status": 503
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "acknowledged; posts 2; keys 1",
+      "kit": "acknowledged; posts 2; keys 1"
+    },
+    {
+      "area": "keyed-feedback",
+      "case": "assistant-text post answered 200 duplicate:true",
+      "halt": null,
+      "item": {
+        "kind": "assistant-text",
+        "replies": [
+          {
+            "status": 200,
+            "duplicate": true
+          }
+        ]
+      },
+      "sd": "acknowledged; posts 1; keys 1",
+      "kit": "acknowledged; posts 1; keys 1"
+    },
+    {
+      "area": "keyed-feedback",
+      "case": "assistant-text post answered 404 (gone or not this token's)",
+      "halt": null,
+      "item": {
+        "kind": "assistant-text",
+        "replies": [
+          {
+            "status": 404
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "dropped; posts 1; keys 1",
+      "kit": "dropped; posts 1; keys 1"
+    },
+    {
+      "area": "keyed-feedback",
+      "case": "assistant-text post answered 400 (a malformed key)",
+      "halt": null,
+      "item": {
+        "kind": "assistant-text",
+        "replies": [
+          {
+            "status": 400
+          },
+          {
+            "status": 200
+          }
+        ]
+      },
+      "sd": "rejected; posts 1; keys 1",
+      "kit": "rejected; posts 1; keys 1"
+    },
+    {
+      "area": "agent-text",
+      "case": "a child agent's [done] on its parent's row",
+      "item": {
+        "kind": "agent-text",
+        "agent": "a1b2c3d4",
+        "message": "[done] found 3 call sites in lib/dispatch-terminal.js"
+      },
+      "sd": "stored as agent-text from a1b2c3d4, untagged; ends, wakes and closes nothing",
+      "harbour": "stored as agent-text from a1b2c3d4, untagged; ends, wakes and closes nothing"
+    },
+    {
+      "area": "agent-text",
+      "case": "a child agent's [blocked] on its parent's row",
+      "item": {
+        "kind": "agent-text",
+        "agent": "a1b2c3d4",
+        "message": "[blocked] which branch should I search?"
+      },
+      "sd": "stored as agent-text from a1b2c3d4, untagged; ends, wakes and closes nothing",
+      "harbour": "stored as agent-text from a1b2c3d4, untagged; ends, wakes and closes nothing"
+    },
+    {
+      "area": "agent-text",
+      "case": "a child agent's words sent with the lineage's stepId are stored untagged",
+      "item": {
+        "kind": "agent-text",
+        "agent": "a1b2c3d4",
+        "message": "Searching lib/ for the callers.",
+        "stepId": "11111111-1111-4111-8111-111111111111"
+      },
+      "sd": "stored as agent-text from a1b2c3d4, untagged; ends, wakes and closes nothing",
+      "harbour": "stored as agent-text from a1b2c3d4, untagged; ends, wakes and closes nothing"
+    },
+    {
+      "area": "agent-text",
+      "case": "an agent-text post naming no agent",
+      "item": {
+        "kind": "agent-text",
+        "message": "Searching lib/ for the callers."
+      },
+      "sd": "refused 400 (agent is required)",
+      "harbour": "refused 400 (agent is required)"
+    },
+    {
+      "area": "setup",
+      "case": "a launch's setup, posted with its kind",
+      "item": {
+        "kind": "setup",
+        "message": "[setup] {\"schema\":1,\"launch\":\"fresh\",\"harness\":\"claude-code\",\"target\":\"cli\",\"terminal\":\"tmux\",\"model\":\"opus\",\"effort\":\"high\",\"permissionProfile\":\"trusted\"}",
+        "key": "setup:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1765000000000"
+      },
+      "sd": "stored as setup, keyed; reads as fresh claude-code; quiet; ends, wakes and closes nothing",
+      "harbour": "stored as setup, keyed; reads as fresh claude-code; quiet; ends, wakes and closes nothing"
+    },
+    {
+      "area": "setup",
+      "case": "the same post as a Harbour before LIN-4717 stored it (kind dropped)",
+      "item": {
+        "message": "[setup] {\"schema\":1,\"launch\":\"fresh\",\"harness\":\"claude-code\",\"target\":\"cli\",\"terminal\":\"tmux\",\"model\":\"opus\",\"effort\":\"high\",\"permissionProfile\":\"trusted\"}",
+        "key": "setup:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1765000000000"
+      },
+      "sd": "stored as kind-less, keyed; reads as fresh claude-code; quiet; ends, wakes and closes nothing",
+      "harbour": "stored as kind-less, keyed; reads as fresh claude-code; quiet; ends, wakes and closes nothing"
+    },
+    {
+      "area": "setup",
+      "case": "a setup of a schema the reader does not know",
+      "item": {
+        "kind": "setup",
+        "message": "[setup] {\"schema\":2,\"launch\":\"fresh\",\"harness\":\"claude-code\"}",
+        "key": "setup:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1765000000000"
+      },
+      "sd": "stored as setup, keyed; reads as no setup; quiet; ends, wakes and closes nothing",
+      "harbour": "stored as setup, keyed; reads as no setup; quiet; ends, wakes and closes nothing"
+    }
+  ]
+}

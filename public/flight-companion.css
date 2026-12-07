@@ -1,0 +1,601 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Flight Companion page (experimental, LIN-922).
+ * Minimal styling for the prompt-surfacing stub; leans on style.css and
+ * common-actions.css. The prompt box's frame was borrowed from observation.css
+ * until LIN-3983 PR 2 folded it in below.
+ */
+
+/* The page title + subtitle route through renderPageHeader (LIN-975); their
+   look is owned by the canonical `.page-header` / `.page-header__subtitle`. */
+
+/* LIN-2443: the shortened intro reads as human copy, not a machine fact, so
+   it opts out of the page body's mono default (public/style.css) — the
+   mono-facts / sans-labels split (LIN-976). */
+.flight-companion-experimental {
+  font-family: var(--font-content);
+  color: var(--muted);
+  margin-bottom: var(--space-2h);
+}
+
+.flight-companion-steps {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.25rem;
+  color: var(--text);
+}
+
+.flight-companion-steps li {
+  margin: 0.2rem 0;
+}
+
+.flight-companion-feedback {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+/* Latest observer report panel (read-only, LIN-2395). */
+
+.flight-companion-observer-report {
+  color: var(--text);
+}
+
+.flight-companion-observer-narrative {
+  margin: 0 0 0.6rem;
+}
+
+.flight-companion-observer-lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  font-family: var(--font-structural);
+  font-size: 0.9em;
+}
+
+.fc-obs-lane-name {
+  color: var(--muted);
+}
+
+.fc-obs-lane-count {
+  font-weight: 600;
+}
+
+.flight-companion-observer-flags {
+  margin: 0 0 0.6rem;
+  padding-left: 1.25rem;
+}
+
+.fc-obs-attention {
+  margin: 0 0 0.6rem;
+  padding-left: 1.25rem;
+  font-size: 0.9em;
+}
+
+.fc-obs-attention-lane {
+  color: var(--muted);
+}
+
+.fc-obs-attention-issue {
+  font-weight: 600;
+}
+
+.fc-obs-attention-overflow {
+  color: var(--muted);
+  font-size: 0.85em;
+  margin: 0 0 0.6rem;
+}
+
+/* LIN-2645: the fossil summary line (`renderObserverReportPanel`,
+   lib/render-flight-companion.js) — a de-emphasised summary OF the list above
+   it, not another finding, so it takes the same register as the directly
+   analogous `.fc-obs-attention-overflow` above. Without a rule it rendered at
+   full body size and colour, reading as the loudest line in the panel, and
+   with no bottom margin it butted flush against the meta line (witnessed in a
+   browser at close-out, ledger item L1). */
+.fc-obs-stale {
+  color: var(--muted);
+  font-size: 0.85em;
+  margin: 0 0 0.6rem;
+}
+
+.flight-companion-observer-meta {
+  color: var(--muted);
+  font-size: 0.85em;
+  margin: 0;
+}
+
+.flight-companion-observer-empty {
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Status strip (LIN-2621): model id, tools on/off, last check-in, next
+   check-in due, sweep liveness/no-census, and the mode line — a server-
+   rendered wrap-row of `.fc-strip-*` spans above the thread. Semantic-
+   token-only (dark-safe), mobile-first: wraps onto as many lines as a phone
+   viewport needs rather than truncating or scrolling horizontally. No
+   animation/motion of any kind, so it needs no reduced-motion override. */
+.fc-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  font-family: var(--font-content);
+  color: var(--muted);
+  font-size: 0.85em;
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.fc-status-strip code {
+  font-family: var(--font-structural);
+  color: var(--text);
+}
+
+.fc-strip-mode {
+  /* The one line that is a fact about POSTURE, not activity — set slightly
+     apart from the others by giving it the page's own text color rather
+     than the strip's muted default. */
+  color: var(--text);
+}
+
+/* LIN-2623 beat 3 / LIN-3363 S2: the tools-off warning — always in the DOM,
+   `hidden` while the model that will run is tools-on. Visible before the user
+   sends anything when the resolved workspace default is not tool-capable, and
+   toggled by the model picker when a tools-off model is picked. Reuses the same --red token as the sweep-not-seen relabel
+   above (.fc-checkin--warning) rather than inventing a second warning
+   color for this page. */
+.fc-strip-tools-warning {
+  color: var(--red);
+}
+
+/* LIN-2623 beat 3: the per-turn model picker + its rate card, and the
+   free-tier legibility note. Inline-flex so the label/combobox/price group
+   stays together as one strip item while the strip's own flex-wrap still
+   wraps the WHOLE group onto its own line on narrow viewports. */
+.fc-strip-model-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+/* LIN-3363 S2: the model combobox. The results list is IN FLOW (never an
+   absolutely-positioned popup — the Settings fold's overflow would clip it)
+   and self-scrolls, so an open list stays inside the fold's 40dvh cap. */
+.fc-model-combo {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fc-model-search {
+  font-family: var(--font-content);
+  font-size: 1em;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0.1rem 0.3rem;
+  min-width: 0;
+  width: 14rem;
+  max-width: 100%;
+}
+
+.fc-model-search:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fc-model-list {
+  list-style: none;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  max-height: 9rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--text);
+}
+
+.fc-model-list[hidden],
+.fc-model-option[hidden] {
+  display: none;
+}
+
+.fc-model-option {
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.fc-model-option code {
+  font-family: var(--font-structural);
+  color: var(--muted);
+}
+
+.fc-model-option:hover,
+.fc-model-option--active {
+  background: var(--line);
+}
+
+.fc-model-option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.fc-model-tag {
+  font-family: var(--font-structural);
+  font-size: 0.8em;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 var(--space-1);
+  color: var(--muted);
+}
+
+.fc-model-tag--tools-off {
+  color: var(--red);
+}
+
+.fc-strip-price {
+  font-family: var(--font-structural);
+  color: var(--muted);
+}
+
+/* Informational, not alarming (unlike .fc-strip-tools-warning above) — the
+   free tier isn't broken, it just doesn't honor the picker, so this stays
+   on the strip's own muted default rather than a warning color. */
+.fc-strip-freetier {
+  color: var(--muted);
+}
+
+/* A visible turn's own per-bubble cost meta line (LIN-2621 beat 3): tokens +
+   cost, appended as a trailing sub-line inside the bubble's own surface.
+   Page-local addition (`.fc-*`), not chat.css's `.chat-msg__time` — that
+   class is documented there for row/log-style layouts (Collective) only;
+   this page's bubbles are the default stacked-column shape, so reusing it
+   would misapply an unrelated house rule rather than follow one. */
+.fc-msg-meta {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-structural);
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+/* LIN-3359: display-only "hit the token limit" note under a bubble; mirrors
+   `.fc-msg-meta` (muted, small, structural font), no new tokens. */
+.fc-cutoff-note {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-structural);
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+/* Chat thread + composer (LIN-2435). `.chat-thread`/`.chat-composer`
+   themselves need no new rules — chat.css already styles them; this is the
+   page-local proposal sub-component + a couple of thin composer hooks,
+   namespaced `.fc-proposal*` mirroring this file's existing `.fc-obs-*`
+   sub-component convention. Semantic-token-only (dark-safe). */
+
+.flight-companion-chat-empty {
+  color: var(--muted);
+  margin: 0 0 var(--space-2);
+}
+
+/* Single, non-stacking check-in status line (LIN-2443) — the client
+   overwrites its textContent in place, never appends. */
+.fc-checkin-status {
+  font-family: var(--font-content);
+  color: var(--muted);
+  font-size: 0.85em;
+  margin: 0 0 var(--space-2);
+}
+
+/* LIN-2438: the sweep-not-seen relabel of the SAME single check-in line
+   above — never a second element, never a stacking note. Reuses the
+   existing status-pill--failed token (--red) rather than inventing a new
+   warning color. */
+.fc-checkin-status.fc-checkin--warning {
+  color: var(--red);
+}
+
+/* LIN-2622: the start button (empty state) and the re-orient affordance —
+   a complementary pair, `.hidden` toggled opposite each other, never both
+   visible at once (see public/flight-companion.js's setEmptyVisible). Not a
+   status STRIP — LIN-2621 (still Backlog) owns that; `.fc-reorient-btn` is a
+   deliberately minimal stand-in sitting beside the existing check-in line
+   rather than a strip this ticket has no business building. */
+.fc-start-btn {
+  margin: 0 0 var(--space-2);
+}
+
+.fc-reorient-btn {
+  margin: 0 0 var(--space-2);
+  font-size: 0.85em;
+}
+
+.fc-chat-composer {
+  margin-top: var(--space-1);
+}
+
+/* LIN-2717: FC's first visual styling for this control — .fc-composer-input
+   was previously `flex: 1 1 auto` and nothing else (UA-default rendering).
+   A UA <textarea> defaults to a monospace font and ignores .theme-dark, so
+   the border/background/padding/font/focus-ring tokens below are a
+   deliberate appearance change, not a like-for-like port. Check both
+   themes. */
+.fc-composer-input {
+  flex: 1 1 auto;
+  /* LIN-2717 review F2: NOT load-bearing on a <textarea> — it is always an
+     inline-axis scroll container, and a non-visible-overflow flex item
+     already gets an automatic min-content size of zero, so there is no
+     cols-driven floor here to release. Kept as a defensive no-op, for
+     symmetry with LIN-1412's composer. Measured: no overflow/overlap at
+     any width down to 220px with this line removed. */
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 2.2rem;    /* the resting one-row height — the shrink floor */
+  max-height: 8.5rem;    /* the cap; JS never needs to know it */
+  resize: none;          /* auto-grow owns the height */
+  overflow-y: hidden;    /* JS flips to auto once capped */
+  padding: 0.4rem 0.5rem;
+  font-family: var(--font-structural);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.fc-composer-input:focus { outline: none; border-color: var(--brand); }
+
+.fc-chat-composer .action-btn {
+  /* LIN-2717 review F2: right on design grounds, but not "the AC fix" — with
+     the button set to `flex: 1 1 auto` instead there is still no overflow
+     or overlap at 375px. Not load-bearing for any witness; kept because it
+     is the correct declaration for a button that should never shrink. */
+  flex: 0 0 auto;
+  align-self: flex-end;  /* stays on the composer's bottom edge as the textarea grows */
+}
+
+.fc-proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+
+.fc-proposal-text {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fc-proposal-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fc-proposal-approve,
+.fc-proposal-dismiss {
+  cursor: pointer;
+}
+
+.fc-proposal-approve:disabled,
+.fc-proposal-dismiss:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.fc-proposal-feedback {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+/* Once resolved (approved/dismissed/dropped), the action row hides — only
+   the feedback text (already updated in place) remains. */
+.fc-proposal--resolved .fc-proposal-actions {
+  display: none;
+}
+
+/* A waiting-on-you question (LIN-2621 beat 4, LIN-4532): the shared question-record
+   card, one per row. The row draws no frame of its own: the card carries its own
+   (lib/question-record-card.js, style.css), and a second one here drew a card in a
+   card and took width from long options at 390px (LIN-4553). */
+.fc-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* ── The phone shape (Shape B, LIN-2632 beat 4) ───────────────────────────
+ *
+ * LIN-1412 D2 gives every chat that owns its route Shape B: full-height
+ * thread, composer anchored to the viewport, keyboard-safe. Flight Companion
+ * was excluded from that audit because it wasn't a chat yet; it is now the
+ * chat John uses most, and today it is Shape A by accident — chat.css's
+ * `--chat-thread-max-height` default (40vh) is left uncontested here, so the
+ * thread sits as a small box inside an otherwise ordinary scrolling page.
+ *
+ * This is that override, on the SAME breakpoint chat.css already establishes
+ * (`@media (max-width: 600px)`, public/chat.css:140) rather than a new one.
+ *
+ * Mechanism: `.flight-companion-chat-section` becomes a flex column, one
+ * viewport tall (`height: 100dvh`), in ORDINARY document flow — no
+ * `position` of its own. An earlier revision made it `position: sticky; top:
+ * 0` to land the composer flush with the viewport's bottom edge without a
+ * magic `calc()` tied to the page header's height. That backfired (LIN-2632
+ * review finding F2): this section is the first of four siblings
+ * inside one shared container (`<div class="flight-companion-page">`), and
+ * `position: sticky`'s containing block for release purposes is that WHOLE
+ * container, not the section's own box — so it stayed pinned across nearly
+ * the entire page scroll, painting itself over How-to/Kickoff/Observer and
+ * intercepting pointer events meant for them (measured: `elementFromPoint`
+ * over the copy-prompt button resolved to the chat thread, and a real
+ * Playwright `click({trial: true})` on it timed out).
+ *
+ * No `position` is needed at all, because the page's own phone band (the
+ * frame's `.frame-band`, public/frame.css, below 760px; LIN-4564 — it took the
+ * old shared header's place) is ALREADY `position: sticky; top: 0` and
+ * stays visually pinned across the whole page regardless of this section —
+ * that is what closes the header-height gap for free: scrolling the section
+ * into view (e.g. `scrollIntoViewIfNeeded`, or a user's own swipe) naturally
+ * lands its bottom — the composer, its last child — flush with the
+ * viewport's bottom edge, with the band's own sticky strip overlapping only
+ * the section's OWN top edge (its "Chat" heading), never anything below it.
+ * Scrolling further moves the section (now just an ordinary block) out of
+ * view like any other content, letting the next section slide up in normal
+ * flow — the same mechanism that makes How-to/Kickoff/Observer reachable
+ * below, but now genuinely reachable rather than merely geometrically
+ * "in viewport" underneath an opaque overlay.
+ *
+ * Its direct children are already in exactly the right DOM order for this
+ * (lib/render-flight-companion.js's `chatBody`: [LIN-3360: no visible
+ * section-header any more] the notices slot, the Settings fold, the thread, the empty-state placeholder, the start button (LIN-2622), the
+ * check-in row, the re-orient button (LIN-2622), then the composer)
+ * — the thread/empty-state pair (only one is ever visible; both carry
+ * `[hidden]` toggled by flight-companion.js) gets `flex: 1`, so whichever is
+ * showing fills the remaining space, while chat.css's own `overflow-y: auto`
+ * on `.chat-thread` does the actual scrolling; everything else
+ * (section-header, start button, check-in line, re-orient button, composer)
+ * keeps its natural height — `#flight-companion-start`/`#flight-companion-
+ * reorient` are added to the SAME `flex: 0 0 auto` group as `#flight-
+ * companion-checkin`/`.fc-chat-composer` below for exactly this reason.
+ * Nothing here is ever stacked/overlaid, so no new background is needed —
+ * this block declares no color and no animation, so it is dark-theme- and
+ * reduced-motion-safe by construction, not by a separate override.
+ *
+ * `100dvh` (with a `100vh` fallback for engines that don't support dynamic
+ * viewport units) rather than `100vh` alone: the dynamic unit shrinks with
+ * the browser chrome/software keyboard, which is what keeps the composer
+ * from being pushed off-screen when the keyboard opens — the LIN-751 review
+ * comments' own ask ("LAND the composer visible with the keyboard open").
+ *
+ * This is a per-surface layout built entirely on Flight Companion's OWN
+ * selectors (`.flight-companion-chat-section`, `#flight-companion-thread`,
+ * `.flight-companion-chat-empty`, `#flight-companion-checkin`,
+ * `.fc-chat-composer`) plus the ONE property chat.css already documents as
+ * its per-surface override point for exactly this
+ * (`--chat-thread-max-height`, public/chat.css:2-35). Zero lines of chat.css
+ * itself change, so every other consumer (public/session.*, public/task-
+ * chat.*, public/collective.*) is provably byte-identical — this file never
+ * touches their selectors, and chat.css's own rules are untouched.
+ *
+ * The other three sections (How to use / Kickoff prompt / Latest observer
+ * report) need no rule at all: they already sit below
+ * `.flight-companion-chat-section` in normal document flow, so making that
+ * one section a viewport-tall block is what pushes them below the fold —
+ * reachable by scrolling the page past it, never hidden.
+ */
+@media (max-width: 600px) {
+  .flight-companion-chat-section {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+  .flight-companion-chat-section > .section-header {
+    flex: 0 0 auto;
+  }
+  /* LIN-3360: an open Settings fold scrolls inside a cap instead of growing
+     the column past 100dvh and pushing Start/composer out (the LIN-2715
+     failure mode). */
+  .fc-settings[open] {
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+  #flight-companion-thread,
+  .flight-companion-chat-empty {
+    flex: 1 1 auto;
+    min-height: 0;
+    --chat-thread-max-height: none;
+    /* LIN-2715: `.flight-companion-chat-empty` is shrinkable (`min-height: 0`)
+       with no `overflow` rule of its own, so a long client-loaded playbook
+       (public/flight-companion.js's loadPlaybookEmptyState) can exceed this
+       box's height and, with the default `overflow: visible`, paint straight
+       out onto the next siblings in flow — `#flight-companion-start` first,
+       then the composer. `#flight-companion-thread`'s pairing sibling
+       `.chat-thread` already gets this from chat.css:50; this completes the
+       same pattern on the empty state's half of the pair. Measured (LIN-2715
+       investigation) as the only candidate that removes the overlap without
+       pushing Start/composer out of this section into the next one — unlike
+       `min-height: auto` or `flex: 0 0 auto`, which stop the overlap by
+       growing the column past its `100dvh` cap and leave Start unclickable. */
+    overflow-y: auto;
+  }
+  /* LIN-2621: the status strip is a new direct child, prepended above the
+     thread — it takes its natural (wrapped) height like the section-header
+     above it, never growing to fill remaining space, so it joins THIS fixed-
+     height group rather than the thread's flex:1 group. */
+  #flight-companion-strip-notices,
+  .fc-settings,
+  #flight-companion-checkin-row,
+  #flight-companion-start,
+  #flight-companion-reorient,
+  .fc-chat-composer {
+    flex: 0 0 auto;
+  }
+}
+
+/* LIN-3360: calmer shell. Notices slot (collapses when empty), the Settings
+   fold, and the check-in row that carries the tab total beside the check-in
+   line. Token-only colours; no margin on the row so it takes no height while
+   both children are hidden. */
+.fc-strip-notices:empty {
+  display: none;
+}
+.fc-strip-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 0.85rem;
+}
+.fc-settings {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.fc-settings > .disclosure__summary {
+  color: var(--muted);
+}
+.fc-checkin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2h);
+}
+.fc-checkin-row > * {
+  margin: 0;
+}
+.fc-checkin-row [hidden] {
+  display: none;
+}
+
+/* LIN-3361: a result's decisions sit in one closed fold; quiet summary, the
+   rows inside keep their normal look. LIN-4555: the summary is words ("3
+   questions waiting", as the Runs line says it), so it is in the page face, not
+   mono; the link is the site's link colour, not the browser's default blue. */
+.fc-decisions-fold > summary {
+  cursor: pointer;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+.fc-decisions-rulings-link {
+  display: inline-block;
+  margin: var(--space-1) 0 var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--brand-dim);
+}
+.fc-decisions-rulings-link:hover { color: var(--brand); }
+.fc-decisions-list { list-style: none; margin: 0; padding: 0; }

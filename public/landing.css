@@ -1,0 +1,210 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Landing page (LIN-980; trimmed in LIN-4649)
+ * =============================================================================
+ * Styles for the bespoke unauthenticated home page (lib/render-landing.js).
+ * Loaded AFTER /style.css, so it inherits the full token system, the shared
+ * `body.is-landing` teal-grid background + light/dark remap, and the landing
+ * hero/nav/footer chrome. This file adds ONLY the page below the hero: the
+ * short instructions, the agent prompt block and the three links (LIN-4649).
+ *
+ * Dark-safe rule: every colour is a semantic token (--text/--muted/--card/
+ * --line/--brand/--amber/--green/--slate …). No raw hex — the same declarations
+ * flip correctly under `.theme-dark`, which the landing reaches by following
+ * `prefers-color-scheme` through the shared pre-paint script (LIN-3980). Type rides the shared split:
+ * --font-structural (mono) for machine facts / eyebrows / terminals,
+ * --font-content (sans) for headings and prose.
+ * Mobile-first: single column by default; the three links sit in a row at ≥760px.
+ */
+
+.landing-main {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-5);
+}
+
+/* ---- Section scaffold ---------------------------------------------------- */
+/* Mobile-first rhythm (LIN-1508): tighter vertical gaps at phone widths so the
+   page doesn't feel loose at 390px; the roomier 4.5rem cadence is restored at
+   ≥760px, where the three links sit in a row. */
+.lx-section {
+  margin: 3.25rem 0;
+}
+
+.lx-section__head {
+  max-width: 56ch;
+  margin-bottom: var(--space-4);
+}
+
+.lx-eyebrow {
+  font-family: var(--font-structural);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 400;
+  color: var(--brand-dim);
+  margin: 0 0 var(--space-2);
+}
+
+.lx-section__title {
+  font-family: var(--font-content);
+  font-size: 1.7rem;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0;
+}
+
+.lx-section__lede {
+  font-family: var(--font-content);
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: var(--space-3) 0 0;
+}
+
+/* ---- Card frame (the agent prompt block) --------------------------------- */
+.lx-glimpse {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* ---- Terminal frame (the agent prompt block) ---------------------------- */
+.lx-terminal {
+  padding: 0;
+}
+
+.lx-terminal__body {
+  margin: 0;
+  padding: var(--space-3);
+  font-family: var(--font-structural);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+}
+
+/* ---- Short instructions (LIN-4649) -------------------------------------- */
+/* The section's heading is the small eyebrow: three short steps need no title. */
+.lx-howto__list {
+  max-width: 56ch;
+  margin: 0;
+  padding-left: 1.5em;
+  font-family: var(--font-content);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.lx-howto__step + .lx-howto__step {
+  margin-top: var(--space-2);
+}
+
+.lx-howto__step::marker {
+  font-family: var(--font-structural);
+  color: var(--brand-dim);
+}
+
+/* ---- The Archive, the Library and Lighthouse (LIN-4649) ------------------ */
+.lx-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+.lx-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.lx-link__title {
+  font-family: var(--font-content);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+
+.lx-link__body {
+  font-family: var(--font-content);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0;
+  flex: 1;
+}
+
+/* ---- Desktop -------------------------------------------------------------- */
+@media (min-width: 760px) {
+  .landing-main {
+    padding-left: var(--space-5);
+    padding-right: var(--space-5);
+  }
+
+  /* Restore the roomier desktop cadence (mobile base is tighter; LIN-1508). */
+  .lx-section {
+    margin: 4.5rem 0;
+  }
+
+  .lx-links {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .lx-section__title {
+    font-size: 2rem;
+  }
+}
+
+/* LIN-4085: the agent prompt under the hero sign-in buttons. The prompt is a
+   terminal block; long lines wrap, so the page never
+   scrolls sideways at 320px. The copy button is added by landing-copy.js. */
+.lx-agent {
+  padding-top: var(--space-4);
+}
+
+.lx-agent__block {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lx-agent__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.lx-agent__copy {
+  display: block;
+  margin: var(--space-3) var(--space-3) 0 auto;
+  padding: 0.35rem 0.75rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.lx-agent__copy:hover {
+  border-color: var(--brand);
+}
+
+.lx-agent__copy:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

@@ -1,0 +1,4467 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Harbour - Stylesheet
+ *
+ * Design: CLI/terminal character — box-drawing scaffolding and a typographic
+ *   split (mono for machine facts, sans for human structure/labels). Not a pure
+ *   monospace aesthetic any more (LIN-785 / LIN-782).
+ * Theme: Light is the default (:root); dark is an opt-in `.theme-dark` hook on
+ *   `<html>`, applied pre-paint by the shared shell from a persisted preference.
+ * Layout: Single-column, max 120ch wide for readability.
+ */
+
+/* =============================================================================
+   CSS Custom Properties (Theme Colors)
+   =============================================================================
+   Using CSS variables for consistent theming and easy customization.
+   - bg/fg: Background and foreground (text) colors
+   - fg-dim: Muted text for secondary information
+   - green/yellow/blue: Status and accent colors matching Linear's palette
+*/
+:root {
+  --bg: #ffffff;
+  --bg-muted: #f8f9fa;  /* Muted background for containers */
+  --fg: #1a1a1a;
+  --fg-dim: #666666;
+  --fg-vdim: #eeeeee;  /* Very dim - box-drawing characters, structural elements */
+  --fg-mid: #bbbbbb;   /* Mid neutral accent — e.g. unstarted-state marker, distinct from --border (LIN-510) */
+  --green: #16a34a;    /* Completed status (de-tealed from #16a085 so it stays distinct from --teal; LIN-724) */
+  --yellow: #d4a600;   /* In-progress status */
+  --blue: #2563eb;     /* Links and project headers */
+  --purple: #7c3aed;   /* Periodicals (synthetic maintenance group) */
+  --red: #cc0000;      /* Danger actions (remove) */
+  --red-hover: #990000;
+
+  /* Harbour brand accent (LIN-724). Teal is the product's accent hue, inherited
+     from harbour.cat. The status hues above are kept visibly distinct from it
+     (notably --green, nudged off its old teal-green #16a085). Consumed by the
+     wordmark (LIN-725) and landing (LIN-726). The per-theme teal value is
+     defined in .theme-dark below. */
+  --teal: #0d9488;          /* Brand accent (light) */
+  --on-brand: #ffffff;      /* ink on a --brand fill: 5.47:1 on light --brand #0f766e (LIN-4009); dark restates #001512 */
+  --teal-soft: #0d948820;   /* Low-alpha teal tint for accent fills/hovers */
+
+  /* Font families: Separate structural (mono, for machine facts) from content
+     (sans, for human structure/labels). LIN-785 loads both faces self-hosted
+     (see @font-face below): JetBrains Mono heads the structural stack, Inter the
+     content stack — both with robust system fallbacks so a failed/blocked font
+     load degrades to the prior look rather than a layout shift. */
+  --font-structural: 'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace;
+  --font-content: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* LIN-456: tokens previously referenced via var() fallback only — now defined
+     at their exact prior fallback values so fallback removal stays a visual no-op.
+     --accent/--ok are distinct hues from --red/--green; do not remap them. */
+  --accent: #c33;                        /* Roadmap failed-state accent (≠ --red) */
+  --ok: #2a8f4e;                          /* Roadmap done-state green (≠ --green) */
+  --bg-alt: rgba(0, 0, 0, 0.03);         /* Subtle alternating-row background tint */
+  --border: #ddd;                        /* Default hairline border */
+  --border-strong: #ccc;                 /* Higher-contrast border for hover/focus emphasis (LIN-510) */
+  --border-subtle: rgba(0, 0, 0, 0.08);  /* Lower-contrast border over light bg */
+  --font-mono: monospace;                /* Generic monospace fallback */
+
+  /* LIN-456: completed token groups (definitions the page CSS consumes, e.g.
+     `var(--space-*)`; they give 0C's /styleguide a home and let later phases
+     tokenize spacing/elevation deliberately rather than by sweep). */
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-2h: 0.75rem;   /* the half-step between --space-2 and --space-3 (LIN-4015: the biggest gap in the scale) */
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+
+  /* Border-radius scale (theme spec §6 sanctioned values 5/8/14/999px; the
+     bespoke 2/7/9px sanctioned radii stay as per-element literals — LIN-863) */
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  /* Elevation / shadow scale */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+
+  /* Z-index scale */
+  --z-base: 1;
+  --z-sticky: 100;
+  --z-overlay: 1000;
+
+  /* Sticky header clearance (LIN-984). The reserved height used as the
+     `scroll-margin-top` for interactive controls so scroll-into-view settles
+     them below a sticky header, and as the offset for page-level fixed
+     controls that must clear it (e.g. the ship mode toggle). On a page in the
+     frame (LIN-4562) public/frame.css sets both: the phone band's height below
+     760px, 0 on desktop, where nothing sticky crosses the page. The old pinned
+     bar these once cleared went with LIN-4568, so a page outside the frame (the
+     landing) has no header to clear: 0. */
+  --nav-sticky-min: 0px;
+  --nav-sticky-h: max(var(--nav-sticky-min), var(--nav-bar-h, 0px));
+
+  /* Font-size scale */
+  --font-size-sm: 0.85em;
+  --font-size-base: 1em;
+  --font-size-lg: 1.25em;
+
+  /* ===========================================================================
+     Semantic theme vocabulary (LIN-785 S1, per the LIN-782 locked direction)
+     ===========================================================================
+     The named layer S2 primitives consume. In light (:root) these are ALIASES
+     over the existing token system, so adding them changes nothing visually for
+     un-migrated pages (the stability guardrail). `.theme-dark` re-binds the same
+     names below. Defining the aliases as `var(--existing)` keeps the two layers
+     from drifting — change the raw token and the semantic name follows. */
+  --text: var(--fg);            /* primary body text */
+  --muted: var(--fg-dim);       /* secondary text */
+  --faint: var(--fg-vdim);      /* structural hairlines / box-drawing */
+  --line: var(--border);        /* default hairline */
+  --line-soft: var(--border-subtle);  /* lower-contrast hairline */
+  --card: var(--bg-muted);      /* card / container surface */
+  --card-h: var(--bg-alt);      /* card hover surface */
+  --raised: var(--bg);          /* raised surface (sits on the page bg) */
+  --inset: var(--bg-alt);       /* inset / well surface */
+  /* One primary colour for the one thing to do on a surface (LIN-4009). The light
+     fill is the deep teal, so white ink on it passes AA (LIN-739); --teal stays the
+     logotype hue. Dark keeps the brighter teal, set in .theme-dark below. */
+  --brand: #0f766e;             /* product accent: primary fill, dot, border, focus ring */
+  --brand-dim: #0f766e;         /* AA-safe brand text on --card (LIN-786 §11: --teal #0d9488 on #f8f9fa ≈3.6:1 fails AA) */
+  --shadow: var(--shadow-md);   /* default elevation */
+
+  /* Status palette — keep --green/--red; add running (--amber) + neutral
+     (--slate). Each ships an AA-safe `-dim` companion for use as TEXT on the
+     theme's surface (the raw hue is for fills / dots / accents only). --amber
+     #FFB224 in particular fails AA as text on white, hence --amber-dim. --yellow
+     stays the existing in-progress hue; --amber is the new running-status token. */
+  --green-dim: #15803d;   /* AA-safe green text on light */
+  --amber: #FFB224;       /* running status (fill/dot) */
+  --amber-dim: #8a5a00;   /* AA-safe amber text on light */
+  --red-dim: #b91c1c;     /* AA-safe red text on light */
+  --slate: #64748b;       /* neutral / idle status (fill/dot) */
+  --slate-dim: #475569;   /* AA-safe slate text on light */
+
+  /* a11y: focus-visible ring colour. One house ring, the brand colour (LIN-4009). */
+  --focus: var(--brand);
+
+  /* Motion baseline (LIN-785 §7). Tokenized durations so the reduced-motion
+     media query can neutralize them in one place; keyframes defined below. */
+  --motion-fast: 120ms;
+  --motion-base: 240ms;
+  /* Running-dot pulse cadence (theme spec §7). Distinct from the motion scale
+     above so repointing it never corrupts fast/base. */
+  --motion-pulse: 1.6s;
+}
+
+/* =============================================================================
+   Self-hosted fonts (LIN-785)
+   =============================================================================
+   Vendored latin-subset woff2 under /public/fonts (no build step). `swap` shows
+   the fallback immediately and swaps when the face arrives, so a slow/blocked
+   load never blanks text. The families head their respective --font-* stacks. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/inter-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/inter-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/inter-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/inter-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-600.woff2') format('woff2');
+}
+
+/* =============================================================================
+   Theme hooks (LIN-484, extended for the global toggle in LIN-785)
+   =============================================================================
+   Alternate themes are pure overrides of the color tokens above — the structural
+   tokens (spacing/radius/font/z/motion) are theme-neutral and stay shared. The
+   default light theme is `:root`, so applying NO class is the light theme and
+   every existing page renders byte-identically; only the token *values* change
+   under a theme class, so no new token names are introduced by a theme. The
+   class is applied to `<html>` pre-paint by the shared shell (lib/components/
+   page.js) from the persisted preference, but each theme class is also
+   self-painting (sets bg/fg) so it can still wrap any subtree — e.g. the
+   side-by-side panel on /styleguide. (The legacy amber variant was removed in
+   LIN-785.) */
+.theme-dark {
+  color-scheme: dark;  /* LIN-3763: native controls/scrollbars/UA chrome go dark */
+  --bg: #16181d;
+  --bg-muted: #1f222a;
+  --bg-alt: rgba(255, 255, 255, 0.05);
+  --fg: #e6e6e6;
+  --fg-dim: #9aa0a6;
+  --fg-vdim: #2c313a;        /* box-drawing / hairline structure on dark */
+  --fg-mid: #5c6370;         /* mid neutral accent on dark — between --border and --fg-dim */
+  --green: #2ee65f;          /* de-tealed from #2ee6a6 so it stays distinct from --teal/--ok on dark (LIN-724) */
+  --yellow: #e6c14a;
+  --blue: #6ea8fe;
+  --purple: #b794f6;
+  --red: #ff6b6b;
+  --red-hover: #ff8787;
+  --teal: #2dd4bf;           /* Brand accent (dark) — brighter teal for contrast on dark bg */
+  --teal-soft: #2dd4bf20;
+  --accent: #ff6b6b;
+  --ok: #4ade80;
+  --border: #2c313a;
+  --border-strong: #3d4450;  /* stronger hover/focus border on dark (more visible than --border) */
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.6);
+
+  /* LIN-785 semantic vocabulary re-bound for dark. Re-declaring the aliases here
+     (rather than relying on the :root `var(--fg)` cascade) keeps them correct
+     even when `.theme-dark` wraps a SUBTREE rather than `<html>` (the styleguide
+     panel). Values resolve against this block's raw tokens. */
+  --text: var(--fg);
+  --muted: var(--fg-dim);
+  --faint: var(--fg-vdim);
+  --line: var(--border);
+  --line-soft: var(--border-subtle);
+  --card: var(--bg-muted);
+  --card-h: var(--bg-alt);
+  --raised: var(--bg-muted);
+  --inset: var(--bg-alt);
+  --brand: var(--teal);
+  --brand-dim: #2dd4bf;      /* AA-safe brand text on dark --card (--teal already ≈8.5:1 here; restated so the token resolves in dark) */
+  --shadow: var(--shadow-md);
+
+  /* Status palette on dark — raw hues for fills/dots, `-dim` companions are the
+     AA-safe text colours on the dark surface. */
+  --green-dim: #4ade80;
+  --amber: #ffc04d;          /* running status (fill/dot) on dark */
+  --amber-dim: #ffd27a;      /* AA-safe amber text on dark */
+  --red-dim: #ff9b9b;        /* AA-safe red text on dark */
+  --slate: #94a3b8;          /* neutral / idle status on dark */
+  --slate-dim: #cbd5e1;      /* AA-safe slate text on dark */
+  --on-brand: #001512;       /* ink on the dark --brand fill (LIN-3980) */
+  --focus: var(--brand);     /* the house ring: same colour as the brand fill (LIN-4009) */
+
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* =============================================================================
+   Base Reset & Typography
+   ============================================================================= */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* LIN-4664: the list gutter, for every list. The reset above zeroes padding, so a list's outside marker fell
+   at the content edge and, on a phone, at x=0 (/kpis). LIN-3958 fixed it for Plain pages only, so it came
+   back on the next page with a bare list. `:where()` has zero specificity, the same as `*`, so it wins over
+   the reset by order and loses to any class rule that sets its own padding. A list drawn without markers
+   (`list-style: none`) sets `padding: 0` in its own rule; tests/e2e/lin-4664-spacing-390.spec.js guards both. */
+:where(ul, ol) { padding-left: var(--space-4); }
+
+html {
+  /* `clip` (NOT `hidden`) clips horizontal overflow WITHOUT establishing a scroll
+     container. `overflow-x: hidden` here makes the root/`body` a scroll-container
+     ancestor of a sticky element (the frame's rail, public/frame.css), which sticks it relative to
+     that non-scrolling ancestor instead of the viewport — the classic
+     overflow-breaks-sticky interaction that left the header inert (LIN-1068). Keep
+     this `clip`: reverting to `hidden` silently re-breaks `position: sticky` for the
+     rail and any sticky element under the root. */
+  overflow-x: clip;
+  scrollbar-gutter: stable;
+}
+
+/* LIN-4009: the body reads in the content face (sans). Mono is for machine facts (IDs, counts, paths, carets),
+   which name their face explicitly, so a word never inherits it. Terminal character stays in the structure. */
+body {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+  background: var(--bg);
+  color: var(--text);
+  padding: var(--space-5);
+  max-width: 120ch;  /* Optimal reading width */
+  margin-left: auto;
+  margin-right: auto;
+  /* `clip`, not `hidden`, for the same reason as the `html` reset above: `hidden`
+     would make `body` a scroll container and defeat the sticky header (LIN-1068).
+     Swim's lanes scroll sideways inside their own container (.swim-container, swim.css), never the page. */
+  overflow-x: clip;
+}
+
+/* =============================================================================
+   Motion + a11y baseline (LIN-785 §7 / §11)
+   =============================================================================
+   Reusable keyframes for status affordances (a pulsing dot for "running", which
+   `.status-pill--running .status-pill__dot` attaches to; an indeterminate
+   shimmer for "loading"), a focus-visible ring driven
+   by the --focus token, and a prefers-reduced-motion baseline that neutralizes
+   animation/transition/smooth-scroll for users who ask for less motion. */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* Indeterminate shimmer: a narrow bright band swept across an overflow-clipped
+   track (theme §7 — "38% band sweeping a track, 1.4s"). Consumers clip a ~38%
+   `:after` band and translate it with this keyframe (see `.livebar`, LIN-933);
+   the translateX form (not background-position) is what yields the spec band. */
+@keyframes shimmer {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(360%); }
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =============================================================================
+   Header Layout
+   ============================================================================= */
+/* LIN-4009: a page's title (renderPageHeader) is left-aligned, with its summary under it. The other
+   headers (the landing hero, the ship biscuit lead) keep the centred look they always had. */
+header:not(.page-header) {
+  text-align: center;
+  margin-bottom: var(--space-5);
+}
+
+.page-header {
+  text-align: left;
+  margin-bottom: var(--space-5);
+}
+
+.page-header h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+h1 {
+  color: var(--text);
+  font-weight: normal;
+  font-family: var(--font-content);
+}
+
+/* Per-interaction clearance for a sticky header (LIN-984; on a phone, the frame's
+   band). When a control is scrolled into view (a Playwright click's auto-scroll,
+   an in-page anchor jump, a focus-driven scroll), the browser stops it flush at
+   the viewport top — directly under the sticky header, which then intercepts its
+   pointer events. `scroll-margin-top` reserves the header's height per element so the
+   scroll settles the control BELOW the header, keeping it clickable. This is
+   deliberately on the elements (per-interaction) rather than `scroll-padding-top`
+   on the scroll container, which the retired attempt proved does not fix it.
+   `:where()` keeps specificity at 0 so any page-specific override still wins. */
+:where(a, button, input, select, textarea, summary, label, [role="button"], [tabindex]) {
+  scroll-margin-top: var(--nav-sticky-h);
+}
+
+.nav-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5ch;
+}
+
+.nav-label {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+}
+
+.nav-value {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nav-value:hover {
+  color: var(--brand-dim);
+}
+
+.nav-value[aria-expanded="true"] {
+  color: var(--brand-dim);
+}
+
+/* Harbour brand wordmark (LIN-725, brand S3).
+   Drawn at the rail's top and in the public band via lib/components/wordmark.js. Stays on
+   the CLI mono stack (--font-structural) — NOT a serif — with a trailing accent
+   dot painted in the brand --teal token (LIN-724). */
+.wordmark {
+  font-family: var(--font-structural);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.wordmark-accent {
+  color: var(--teal);
+}
+
+a.wordmark:hover {
+  color: var(--teal);
+}
+
+.queue-count {
+  font-weight: 600;
+}
+
+/* Questions count beside Home in the rail and in the phone band (LIN-1728 Phase 3, LIN-4562) — the ambient "waiting on you"
+   count. It is the same signal as Waiting on you's header on Home, so its text takes the needs-you tone from the tone
+   map below (`.frame-count.frame-count--needs-you`, LIN-4737); this rule draws only the pill around it. The queued count
+   beside Dispatch is plain muted text, so the two still read apart.
+   LIN-1728 review F5: a solid `--amber` fill has no AA-safe text pairing —
+   white-on-`--amber` computes to 1.80:1, and `--amber-dim` (the palette's
+   own "AA-safe amber text" companion, documented above) is tuned for text on
+   the theme's LIGHT SURFACE, not on the `--amber` fill itself (still only
+   ~3.3:1 there). Rather than inventing a new token, this reuses the SAME
+   existing treatment `.chat-msg--blocked` already uses for amber-as-accent
+   (public/chat.css): `--amber` as a border/accent only, a light tint of it
+   over the surface as the fill, and `--amber-dim` as the text — the pairing
+   the palette comment actually documents as AA-safe (≈5:1 here). */
+.rulings-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.2rem var(--space-2);
+  background: color-mix(in srgb, var(--amber) 10%, var(--card));
+  text-decoration: none;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius-sm);
+  font-size: 0.8em;
+  font-family: var(--font-content);
+  cursor: pointer;
+}
+
+.rulings-badge:hover {
+  background: color-mix(in srgb, var(--amber) 20%, var(--card));
+}
+
+.rulings-badge.hidden {
+  display: none;
+}
+
+.queue-item {
+  padding: var(--space-2h) var(--space-3);
+  border-bottom: 1px solid var(--faint);
+}
+
+.queue-item:last-child {
+  border-bottom: none;
+}
+
+.queue-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.queue-item-title {
+  font-family: var(--font-content);
+  font-weight: 500;
+  font-size: var(--font-size-base);
+  color: var(--text);
+  flex: 1;
+}
+
+.queue-item-remove {
+  background: none;
+  border: none;
+  color: var(--red);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  padding: 0;
+}
+
+.queue-item-remove:hover {
+  text-decoration: underline;
+}
+
+.queue-item-meta {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+
+/* Richer default queue-row content (LIN-1244). Global file → both surfaces:
+   the nav-badge popover (app.js) and the /dispatch Queue list (dispatch.js). */
+.queue-item-issue {
+  color: var(--brand-dim);
+  text-decoration: none;
+}
+
+.queue-item-issue:hover {
+  text-decoration: underline;
+}
+
+/* The one shared affordance for a link through to a task's page (LIN-3331).
+   Every surface adds `task-page-link` alongside its own positioning class, so
+   the look is defined once here, not copied per surface. In-Harbour navigation,
+   so no target=_blank. */
+.task-page-link {
+  color: var(--brand-dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.task-page-link:hover {
+  text-decoration: underline;
+}
+
+.queue-item-snippet {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin-top: var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-item-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.queue-item-chip {
+  font-size: var(--font-size-sm);
+}
+
+.queue-item-flag {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+/* Consumer poll-recency warning (LIN-2885): --amber-dim is the AA-safe
+   warning text token defined for both themes (see the status-palette block
+   above), reused here rather than a new color. */
+.queue-item-warning {
+  font-size: var(--font-size-sm);
+  color: var(--amber-dim);
+  margin-top: var(--space-1);
+}
+
+/* =============================================================================
+   Options Panel (the filter line's team/assignee selectors, LIN-4562)
+   ============================================================================= */
+/* Selector dropdown — an ELEVATED, CONTAINED card in NORMAL FLOW (LIN-1058).
+   It opens as an in-flow block below the filter line that pushes content down; it never
+   floats over content and has no backdrop/click-catcher (LIN-984 safe). The S1
+   theme-aware --shadow-lg gives it real elevation in both themes; --card/--line/
+   --radius-md keep it on-token. Box-drawing rows stay inside the card. */
+.nav-options-panel {
+  padding: var(--space-2) var(--space-3);
+  margin-left: 3ch;  /* Indent for visual containment */
+  margin-bottom: var(--space-2);
+  max-width: 32ch;  /* Keep compact on desktop */
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+.nav-options-panel.hidden {
+  display: none;
+}
+
+.nav-options-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5ch;
+}
+
+.option-prefix {
+  color: var(--faint);
+  white-space: pre;
+  flex-shrink: 0;
+}
+
+.nav-option {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25ch;
+}
+
+.nav-option:hover {
+  color: var(--brand-dim);
+}
+
+.nav-option.selected {
+  font-weight: 500;
+}
+
+.option-marker {
+  color: var(--brand-dim);
+  font-size: var(--font-size-sm);
+}
+
+/* Mobile dropdown backdrop - hidden on desktop */
+.nav-dropdown-overlay {
+  display: none;
+}
+
+/* =============================================================================
+   "In Progress" Section
+   =============================================================================
+   Displays all in-progress issues across projects in a single collapsible list.
+   Yellow accent color matches Linear's "started" state.
+*/
+.running-section,
+.up-next-section {
+  margin-bottom: var(--space-5);
+}
+
+/* LIN-4113: the two desk section headers share one shape; each keeps its own tone. */
+.running-header,
+.up-next-header,
+.waiting-header {
+  font-weight: 600;
+  cursor: pointer;
+  padding: var(--space-2) 0;
+  font-family: var(--font-content);
+}
+
+.running-header { color: var(--amber-dim); }
+.up-next-header { color: var(--slate-dim); }
+.waiting-header { color: var(--amber-dim); }
+
+/* The recent block sits under the Running view, labelled by its window. Its rows are the same rows as Running's. */
+.running-recent {
+  margin-top: var(--space-3);
+}
+
+.running-recent-label {
+  color: var(--muted);
+  font-family: var(--font-content);
+  padding: var(--space-1) 0;
+}
+
+/* Project name badge shown after issue title in In Progress section */
+.in-progress-project {
+  color: var(--muted);
+  margin-left: 1ch;
+  font-size: var(--font-size-base);
+  font-family: var(--font-content);
+}
+
+/* LIN-4139: an Up next row's "why" line (priority, due or added date, unblocks), muted after the project name. */
+.up-next-why {
+  color: var(--muted);
+  margin-left: 1ch;
+  font-size: var(--font-size-base);
+  font-family: var(--font-content);
+}
+
+/* LIN-3833: a task's state words (Build running · 5m, needs you, backlog), right of the title on
+   desktop; the phone rule below moves them under it. */
+.row-state {
+  color: var(--muted);
+  margin-left: auto;
+  padding-left: 1ch;
+  font-size: var(--font-size-base);
+  font-family: var(--font-content);
+  white-space: nowrap;
+}
+
+/* LIN-4009: one tone map for a state's colour, read from data-tone on the row's words and on each part of
+   Home's count line. Colour carries the state as well as the words: on a row, needs you is bold with a soft red tint,
+   failed is the same red without weight, running and queued are warm, quiet is muted. On the count line (and the
+   frame's questions count) needs you is Waiting on you's orange instead (LIN-4737, below). */
+.row-state[data-tone='needs-you'] { color: var(--red-dim); font-weight: 600; background: color-mix(in srgb, var(--red) 8%, transparent); border-radius: var(--radius-sm); }
+.row-state[data-tone='failed'] { color: var(--red-dim); }
+.row-state[data-tone='running'], .row-state[data-tone='queued'] { color: var(--amber-dim); }
+.row-state[data-tone='quiet'] { color: var(--muted); }
+/* LIN-4010: a park (waiting with no open ruling) is quiet, not a call on you; it reads apart from needs-you. */
+.row-state[data-tone='parked'] { color: var(--muted); font-style: italic; }
+/* LIN-4737: questions waiting are one signal, drawn in Waiting on you's header colour (--amber-dim, bold; LIN-4709):
+   Home's count line's "N questions" part and the frame's questions count (rail and band, LIN-4562). This is the one
+   place that colour is declared for those two. The Waiting on you header declares the same --amber-dim itself
+   (`.waiting-header`, above), so a change of tone is a two-place edit; tests/e2e/lin-4737-questions-badge-tone.spec.js
+   fails if they drift apart. The badge is selected by two classes so it beats frame.css's
+   `.frame-count { color: var(--muted) }`, which loads last (frameSheets) and used to win on sheet order. Row states and
+   status pills stay red (decision-f3961345). */
+.in-progress-count__part[data-tone='needs-you'],
+.frame-count.frame-count--needs-you { color: var(--amber-dim); font-weight: 600; }
+.in-progress-count__part[data-tone='running'], .in-progress-count__part[data-tone='queued'] { color: var(--amber-dim); }
+.in-progress-count__part[data-tone='quiet'] { color: var(--muted); }
+
+/* LIN-3968: the opened task is one contained block, so the eye can tell where its own content ends and the
+   next row begins, at both widths. The sans face is set on the whole block: the body is monospace
+   (style.css body rule), so without it the copy-first key note and paste line leaked into mono. */
+.opened-task {
+  font-family: var(--font-content);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+/* LIN-3833: the opened task on Home, state first: the facts line, the state block above the control, the
+   one links row. Plain text sizes; the controls below keep their own styles. */
+.opened-task-facts {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+  padding: 2px 0 6px;
+}
+
+.opened-task-state {
+  margin-bottom: var(--space-2);
+}
+
+/* LIN-4024: a task waiting on a ruling shows its question card in the state block (session.css styles the card). */
+.opened-task-question {
+  margin-bottom: var(--space-2);
+}
+
+/* LIN-4010: Home's state is one line: the pill and its sentence side by side, wrapping on a phone. */
+.task-status--home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.opened-task-last {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+  padding-top: var(--space-1);
+}
+
+.opened-task-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2em;
+  padding: 6px 0;
+  font-family: var(--font-content);
+}
+
+/* LIN-4010: the folds are one row of toggles, Sessions with its count; each body opens under the row. */
+.opened-task-folds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.2em;
+  padding: 2px 0 6px;
+  font-family: var(--font-content);
+}
+
+.opened-task-folds .detail-toggle {
+  display: inline-block;
+}
+
+.opened-task-fold-count {
+  color: var(--muted);
+}
+
+/* LIN-4024: the folds are one line of text links with their counts. The bar and the box-row padding of a nested
+   toggle are gone here, and the links are body-sized rather than em-compounded. */
+.opened-task-folds .detail-toggle.nested-toggle {
+  margin-top: 0;
+  padding: 0;
+  border-left: 0;
+  font-size: var(--font-size-sm);
+}
+
+.opened-task .detail-link {
+  font-size: var(--font-size-sm);
+  margin-top: 0;
+}
+
+/* LIN-4024: the buttons in the opened task are body-sized. .btn is sized in em (0.85em), so on a phone it shrank with
+   the 13px body to about 11px. Download is a button without the .btn class, and it sits beside Rewrite at the same size. */
+.opened-task .btn,
+.opened-task .opened-task-download {
+  font-size: var(--font-size-sm);
+}
+
+/* LIN-4024: the description fold's metadata line (identifier, assignee, labels) is body-sized text, not em-compounded. */
+.opened-task .detail-line,
+.opened-task .detail-meta {
+  font-size: var(--font-size-sm);
+}
+
+/* LIN-4024: a child row's opened task takes the Home column's full width. Each tree level indents the row by 1.5em,
+   and the box cancels that indent, so the box starts at its own tree line and no box sits inside another. */
+.children > .node > .details:has(> .opened-task) {
+  margin-left: -1.5em;
+}
+
+.children .children > .node > .details:has(> .opened-task) {
+  margin-left: -3em;
+}
+
+.children .children .children > .node > .details:has(> .opened-task) {
+  margin-left: -4.5em;
+}
+
+/* LIN-4024: Home's description renders the markdown of the task, so its headings stay body-sized in the fold. */
+.home-description h1,
+.home-description h2,
+.home-description h3 {
+  font-size: var(--font-size-base);
+  margin: 0.4em 0 0.2em;
+}
+
+/* LIN-4010: Home's stage strip is a row of small chips (they wrap on a phone), not the task page's wide boxes. */
+.opened-task-home .task-strip {
+  margin-top: 6px;
+  gap: var(--space-1);
+}
+
+.opened-task-home .task-strip-chip {
+  flex: 0 1 auto;
+  padding: 0 6px;
+  font-size: var(--font-size-sm);
+  border-radius: 999px;
+}
+
+/* LIN-3833: the run control on Home (one main action, what it runs on, the Change panel for this run only,
+   Undo and Stop). The block is one slot; the prompt box and the copy-first view sit beside it. */
+.opened-task-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 6px 0 10px;
+  font-family: var(--font-content);
+}
+
+/* LIN-4010: the next run is one box: the step, why it is next, Run, then under a rule what it runs on and the other
+   steps. Run sits right under the reason, with nothing between them. */
+.opened-task-next-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+/* LIN-4010: on a phone, Run fills the box's width under the reason: the one large target of the box. */
+@media (max-width: 640px) {
+  .opened-task-home .opened-task-next-run .opened-task-go {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.opened-task-step {
+  color: var(--text);
+}
+
+.opened-task-step-name {
+  font-weight: 600;
+}
+
+/* LIN-4024: the name is its own line only where a step's what and why follow it (renderStepLine). In the copy-first
+   line it stays inline, so the " \u00b7 " after it cannot start a line of its own. */
+.opened-task-home .opened-task-step-name--block {
+  display: block;
+}
+
+.opened-task-home .opened-task-step-name {
+  font-size: var(--font-size-base);
+}
+
+.opened-task-step-what,
+.opened-task-step-why {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.opened-task-step-what {
+  color: var(--text);
+}
+
+.opened-task-step-why .opened-task-ask {
+  margin-left: 0.6em;
+}
+
+/* LIN-4010: the running box names the state once: Running now, the step and when it started, Watch and Stop at its
+   head. The Next line sits under it, and nothing else in the run block repeats the state. */
+.opened-task-running-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  color: var(--text);
+}
+
+.opened-task-running-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.opened-task-running-title {
+  font-weight: 600;
+}
+
+.opened-task-running-step {
+  font-weight: 600;
+}
+
+.opened-task-watch {
+  font-size: var(--font-size-sm);
+}
+
+.opened-task-running-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.opened-task-running-next {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.opened-task-copy-state {
+  margin: 0;
+  color: var(--text);
+}
+
+.opened-task-runs-on,
+.opened-task-running,
+.opened-task-queued,
+.opened-task-last-copy {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.opened-task-ask,
+.opened-task-change,
+.opened-task-another,
+.opened-task-see,
+.opened-task-undo,
+.opened-task-stop {
+  margin-left: 0.6em;
+}
+
+/* LIN-4024: Undo and the watch link sit at 13px next to the action they undo (they were ~10px on a phone, from nested
+   em sizes). */
+.opened-task-undo,
+.opened-task-see,
+.opened-task-stop,
+.opened-task-started-link {
+  font-size: var(--font-size-sm);
+}
+
+.opened-task-change-panel {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--card);
+  /* LIN-4024: the sheet is tighter than the body (its lines at 1.4, its gaps at 6px). LIN-3987's first-screen fit was
+     dropped by LIN-4107 (ruling lin4107-change-sheet-first-screen): "Use for this run" is reached by the sheet's own scroll. */
+  line-height: 1.4;
+}
+
+.opened-task-change-panel .btn {
+  font-size: var(--font-size-sm);
+}
+
+/* LIN-4010: on Home and on desktop, Change is a side drawer, so it does not push the rest of Home down. The phone
+   sheet below is the same element, full screen. */
+@media (min-width: 641px) {
+  .opened-task-home .opened-task-change-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(420px, 100vw);
+    z-index: 100;
+    border-radius: 0;
+    border-width: 0 0 0 1px;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+    overflow-y: auto;
+  }
+}
+
+/* LIN-4106: the drawer's heading is a real heading, drawn at the head line's size so the page's own h3 rule does not enlarge it. */
+/* The panel's flex gap is 6px; the heading takes 4px back so it sits close to the line it titles. */
+.opened-task-change-title {
+  margin: 0 0 -4px;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.opened-task-change-head {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The close × is the phone sheet's dismiss; on desktop the panel closes with its Close button. */
+.opened-task-change-x {
+  display: none;
+}
+
+/* LIN-3833: on a phone the Change panel is a full-screen sheet, not an inline block. */
+@media (max-width: 640px) {
+  .opened-task-change-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    border: 0;
+    border-radius: 0;
+    /* LIN-4010: the choice cards and the decision panel make the sheet taller; the sheet scrolls itself, and Use is reached by that scroll (LIN-4107 dropped LIN-3987's first-screen fit). */
+    padding: var(--space-2h);
+    overflow-y: auto;
+  }
+
+  .opened-task-change-x {
+    display: inline-block;
+    line-height: 1;
+    padding: 4px 10px;
+  }
+}
+
+.opened-task-change-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.opened-task-change-label {
+  color: var(--muted);
+  min-width: 5.5em;
+  font-size: var(--font-size-base);
+}
+
+/* LIN-3987: a chosen choice (a preset, a Runs on target, a suggestion) is marked by aria-pressed, one look in both
+   panels. Not bold and underline, which read as a link. The .btn[...] form outranks .btn:hover, so a chosen button keeps its mark. */
+.opened-task-change-panel .btn[aria-pressed="true"],
+.decision-panel .btn[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  font-weight: 600;
+}
+
+.opened-task-change-summary,
+.opened-task-change-note {
+  color: var(--muted);
+  font-size: 0.9em;
+  margin: 0;
+}
+
+/* LIN-4024: on a phone the sheet's summary and note sit at 0.9em of the 13px body, about 11.7px, below the 12px floor.
+   0.75rem is the card's size (the same floor), and it does not depend on the body rule. */
+@media (max-width: 640px) {
+  .opened-task-change-summary,
+  .opened-task-change-note {
+    font-size: 0.75rem;
+  }
+}
+
+/* LIN-4010: the Change choices are cards: the default, each saved preset, and where it runs. A pressed card is the
+   chosen one (aria-pressed, above). On a phone the cards fill the sheet's width, two to a row where they fit. */
+.opened-task-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 6px;
+}
+
+.opened-task-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+}
+
+/* LIN-4024: a card's two short lines sit tighter than the body's 1.6 (the .btn base sets its own line-height, hence the
+   .opened-task scope), so the chooser stays inside a 390px first screen. */
+.opened-task .opened-task-card {
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  padding: 2px 10px;
+  gap: 0;
+}
+
+.opened-task-card-title {
+  font-weight: 600;
+}
+
+.opened-task-card-what {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+/* "Choose for this run" is a toggle; the decision panel it reveals stays in the same element, hidden until then. */
+.opened-task-choose-toggle {
+  align-self: flex-start;
+}
+
+.opened-task-choose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.opened-task-choose[hidden] {
+  display: none;
+}
+
+/* LIN-3962: the decision panel (lib/components/decision-panel.js), the one harness, model and effort panel Models and
+   Home both show. Its markup is the server's; these rules are its look, on both pages and in /styleguide. Tokens only. */
+.decision-panel {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  /* The panel's words are the content face on every page that hosts it (/styleguide included); prices are the structural face. */
+  font-family: var(--font-content);
+  /* A readable width on a desktop (32rem). A phone is narrower than that, so the panel fills it. */
+  max-width: 32rem;
+}
+
+.decision-panel-numbers {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.decision-panel-heading {
+  margin: 0;
+  font-size: var(--font-size-base);
+  color: var(--muted);
+}
+
+/* The spend bar and its visible caption: the caption says what the bar measures. */
+.decision-panel-share {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.decision-panel-figures {
+  margin: 0;
+  font-family: var(--font-structural);
+}
+
+.decision-panel-field,
+.settings-field {
+  display: grid;
+  grid-template-columns: minmax(8ch, 12ch) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.decision-panel-field[hidden],
+.decision-panel-suggestion[hidden] {
+  display: none;
+}
+
+.decision-panel-label {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--muted);
+}
+
+.decision-panel-control,
+.settings-field-control {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.decision-panel-control:focus {
+  border-color: var(--brand);
+}
+
+/* What a blank field resolves to, on its own line under the control (a long option is clipped on a phone). */
+.decision-panel-hint {
+  grid-column: 2;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.decision-panel-hint[hidden] {
+  display: none;
+}
+
+/* The suggestions run the full width under the model field they belong to. */
+.decision-panel-suggestions {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-base);
+}
+
+/* One suggestion: the button (its name) and its costs on one line, the reason on the line under it (LIN-3987). The
+   reason wraps under the button, so the price never runs into it at any width (LIN-3962 review). */
+.decision-panel-suggestion {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.decision-panel-suggestion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.decision-panel-pick {
+  max-width: 100%;
+  text-align: left;
+  /* Tighter than .btn's, so the name and its rate fit one line on a phone (LIN-3987). */
+  padding-inline: var(--space-2);
+}
+
+.decision-panel-reason {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* The costs are the small line beside the name: a phone fits the name and its rate on one line at this size (LIN-3987). */
+.decision-panel-costs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Where a rate comes from is words, so it takes the content face inside the mono costs line. */
+.decision-panel-source {
+  font-family: var(--font-content);
+}
+
+/* The notes the panel says once: the rates are for comparison, which suggestion has no rate, and why Effort is not shown. */
+.decision-panel-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.decision-panel-note[hidden] {
+  display: none;
+}
+
+.opened-task-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.opened-task-another-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.opened-task-go--main {
+  align-self: flex-start;
+}
+
+.opened-task-copy {
+  align-self: flex-start;
+}
+
+/* The copied state (LIN-4269): the shared copy handler adds `copied` to the button it pressed, on the task surface too. */
+.opened-task-copy.copied {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+.opened-task-write {
+  align-self: flex-start;
+}
+
+.opened-task-box {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  max-height: 22em;
+  overflow: auto;
+}
+
+/* LIN-3968: the prompt is the text that will be pasted, so it keeps its line breaks and is set in the sans face
+   (human prose; CLAUDE.md), not rendered markdown. */
+.opened-task-text {
+  font-family: var(--font-content);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.opened-task-target {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-base);
+}
+
+.opened-task-box-actions,
+.opened-task-progress-key,
+.opened-task-key-note,
+.opened-task-paste {
+  font-size: var(--font-size-base);
+}
+
+.opened-task-box-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* LIN-3991: Copy and the instruction to paste it share a row, so the instruction sits where the person acts on it. */
+.opened-task-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.opened-task-key-note,
+.opened-task-paste {
+  color: var(--muted);
+  margin: 0;
+}
+
+.opened-task-confirm {
+  color: var(--text);
+}
+
+/* Activity time/kind shown in the Recent activity section */
+.completed-time {
+  color: var(--muted);
+  margin-left: 1ch;
+  font-size: var(--font-size-base);
+  font-family: var(--font-content);
+}
+
+/* Per-task source flag, shown only when a workspace merges >1 provider (LIN-544) */
+.source-badge {
+  color: var(--muted);
+  margin-left: 1ch;
+  padding: 0 0.5ch;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* =============================================================================
+   "Recent activity" Section
+   =============================================================================
+   Displays recent task activity (completed/created/edited) across projects in a
+   single collapsible list. Green accent color matches Linear's "completed" state.
+*/
+/* =============================================================================
+   Project Sections
+   =============================================================================
+   Each project is a collapsible section with header, description, and issue tree.
+*/
+.project {
+  margin-bottom: var(--space-5);
+  overflow: hidden;
+}
+
+.project-header {
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  padding: var(--space-2) 0;
+  font-family: var(--font-content);
+}
+
+/* Periodicals synthetic group (LIN-341) — distinct purple accent so the
+   maintenance group reads as visually separate from real Linear projects. */
+.project[data-project-type="periodicals"] {
+  border-left: 3px solid var(--purple);
+  padding-left: 1ch;
+}
+
+.project[data-project-type="periodicals"] .project-header {
+  color: var(--purple);
+}
+
+.project[data-project-type="periodicals"] .periodical-state {
+  color: var(--purple);
+}
+
+.project[data-project-type="periodicals"] .periodical-mode {
+  color: var(--muted);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  margin-left: 0.75ch;
+}
+
+.project-description {
+  color: var(--muted);
+  margin-left: 3ch;  /* Indent under project header */
+  margin-bottom: var(--space-2);
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  font-family: var(--font-content);
+}
+
+.project-description:hover {
+  color: var(--text);
+}
+
+.desc-toggle {
+  background: none;
+  border: none;
+  color: var(--brand-dim);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0;
+}
+
+.desc-toggle:hover {
+  text-decoration: underline;
+}
+
+/* =============================================================================
+   Issue Tree Lines
+   =============================================================================
+   Each issue is rendered as a "line" with:
+   - state: Status indicator (✓ ◐ ○)
+   - title: Issue title (clickable to expand details)
+   - toggle: Collapse/expand arrow for parent issues
+
+   Tree structure is rendered with CSS pseudo-elements (::before/::after).
+*/
+.line {
+  display: flex;
+  align-items: baseline;
+  min-height: 1.6em;
+  padding: var(--space-1) 0;
+}
+
+/* Parent items (with children) get bolder weight for visual hierarchy */
+.line.has-children .title {
+  font-weight: 500;
+}
+
+/* Status indicators: ✓ (done), ◐ (in-progress), ○ (todo), ◌ (backlog) */
+.state {
+  flex-shrink: 0;
+  margin-right: 0.5ch;
+  font-size: var(--font-size-base);
+  opacity: 0.85;
+}
+.state.done { color: var(--green); }
+.state.in-progress { color: var(--yellow); }
+.state.todo { color: var(--muted); }
+/* Idle/backlog rides the semantic slate idle token (LIN-850), not a magic
+   opacity. --slate-dim is the AA-safe slate text companion. */
+.state.backlog { color: var(--slate-dim); }
+
+/* LIN-4024: Home's row glyphs share one size and one box, so ○, ◦ and ◐ sit on the same line whichever list
+   the row is in. */
+.running-section .state,
+.up-next-section .state,
+.project .state {
+  font-size: var(--font-size-base);
+  line-height: 1;
+  width: 1.2ch;
+  text-align: center;
+}
+
+/* Issue title - fills remaining space, wraps on overflow */
+.title {
+  flex: 1;
+  min-width: 0;  /* Allow flex item to shrink below content size */
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  font-family: var(--font-content);
+}
+.title.done { color: var(--muted); }
+
+/* Collapse/expand toggle arrow (▼/▶) */
+.toggle {
+  color: var(--text);
+  cursor: pointer;
+  margin-left: 1ch;
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-2);
+  margin-right: -var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.toggle:hover {
+  color: var(--brand-dim);
+}
+
+.detail-link {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+  display: inline-block;
+  margin-top: 0.3rem;
+}
+
+.detail-link:hover {
+  color: var(--brand-dim);
+}
+
+/* =============================================================================
+   Detail Section Toggles (Details ▶ / Prompts ▶)
+   =============================================================================
+   Styled like .detail-link but with cursor pointer and toggle behavior.
+   Content sections start collapsed (hidden) by default.
+*/
+.detail-toggle {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+  padding: var(--space-1) 0;
+  display: block;
+}
+
+.detail-toggle:hover {
+  color: var(--brand-dim);
+}
+
+/* LIN-158: Nested toggle (e.g., Comments inside Details) */
+.detail-toggle.nested-toggle {
+  margin-top: var(--space-2);
+  padding-left: var(--space-3);
+  /* LIN-456: --border was undefined here (no fallback), so this resolved to the
+     initial border color (currentColor). Locked to currentColor to preserve that
+     exact rendering now that --border is defined. (Latent: likely intended #ddd —
+     a deliberate change belongs to a later visual phase, not this no-op pass.) */
+  border-left: 1px solid currentColor;
+}
+
+/* Content wrapper for toggleable sections */
+.detail-content {
+  padding-left: 1.5ch;
+  margin-bottom: var(--space-1);
+}
+
+/* LIN-158: Nested content (comments inside details) inherits border styling */
+.detail-content .detail-content {
+  margin-left: var(--space-3);
+  /* LIN-456: see .nested-toggle above — preserve currentColor rendering. */
+  border-left: 1px solid currentColor;
+}
+
+/* Prompt buttons row within Prompts section */
+
+/* Mobile: larger tap targets for toggles */
+@media (max-width: 640px) {
+  .detail-toggle {
+    padding: var(--space-2) 0;
+  }
+}
+
+.project-meta {
+  color: var(--muted);
+  margin-left: 3ch;
+  margin-bottom: var(--space-2h);
+  font-family: var(--font-content);
+}
+
+/* "Show N completed" toggle link */
+.completed-toggle {
+  color: var(--muted);
+  cursor: pointer;
+  margin-left: 4ch;
+  padding: var(--space-2) 0;
+  font-family: var(--font-content);
+}
+
+/* LIN-4024: Home's folds (a project's Backlog, Up next's overflow, a started parent's "N more") are one line of
+   text, and so is the done count. They open on a click or Enter, and are buttons to the keyboard. */
+.home-fold,
+.home-done-count {
+  color: var(--muted);
+  cursor: pointer;
+  margin-left: 4ch;
+  padding: var(--space-1) 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+}
+
+.home-done-count {
+  cursor: default;
+}
+
+.home-fold:hover {
+  color: var(--brand-dim);
+}
+
+/* LIN-4119: one control line per project. Its folds and done count are inline siblings, and the "·" between them is
+   drawn by the sibling selector, so a fold that is removed or rewritten never leaves a stray or missing separator. */
+/* LIN-4563: the Backlog page's control line, above its projects: the reset that restores every fold below to its default.
+   It left the footer for the page whose folds it resets. */
+.backlog-controls {
+  margin-bottom: var(--space-3);
+}
+
+.project-controls {
+  margin-left: 4ch;
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+}
+
+.project-controls > * {
+  display: inline;
+}
+
+.project-controls .home-fold,
+.project-controls .home-done-count {
+  margin-left: 0;
+}
+
+.project-controls > * + *::before {
+  content: "·";
+  margin: 0 0.5ch;
+  color: var(--muted);
+}
+
+/* "+ Add task" link: in the project header, beside the name (LIN-4119); at the tail of a task list elsewhere */
+.add-task-link {
+  color: var(--muted);
+  padding: var(--space-1) 0;
+  padding-left: 1.5em;
+  font-family: var(--font-content);
+}
+
+.project-header .add-task-link {
+  display: inline;
+  padding: 0 0 0 1.5ch;
+  font-size: var(--font-size-base);
+  font-weight: 400;
+}
+
+.add-task-link a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.add-task-link a:hover {
+  color: var(--brand-dim);
+}
+
+/* Utility class for hiding elements (used by JS for expand/collapse) */
+.hidden { display: none !important; }
+
+/* LIN-4650: Home's search filter hides what does not match with its own attribute (public/home-filter.js), never
+   `.hidden`, which is the collapse state expand, collapse and the live placement own. */
+[data-filtered-out] { display: none !important; }
+
+/* LIN-4650: the filter line under Home's header: what the filter left, and the full search one step away. */
+.home-filter-line {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+/* =============================================================================
+   Node Container Structure & CSS Tree Lines
+   =============================================================================
+   Each issue is wrapped in a .node container that holds:
+   - .line (the clickable row)
+   - .details (expandable details panel)
+   - .children (nested child nodes)
+
+   Tree lines are drawn with CSS pseudo-elements instead of box-drawing chars.
+   This provides cleaner HTML, easier theming, and better accessibility.
+*/
+
+/* Tree containers provide the context for tree lines */
+.tree,
+.children {
+  position: relative;
+}
+
+/* All nodes inside tree containers get indentation and tree lines */
+:is(.tree, .children) > .node {
+  position: relative;
+  padding-left: 1.5em;
+}
+
+/* Branch connector: draws the ├── or └── shape */
+:is(.tree, .children) > .node::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 0.9em;  /* Align with middle of first line */
+  width: 0.8em;
+  border-left: 1px solid var(--faint);
+  border-bottom: 1px solid var(--faint);
+}
+
+/* Vertical line continuation for non-last nodes */
+:is(.tree, .children) > .node:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--faint);
+}
+
+/* Hover highlighting for issue groups */
+.node:hover > .line {
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+/* =============================================================================
+   Expandable Items & Details Panel
+   =============================================================================
+   Clicking an issue line expands a details panel showing description,
+   assignee, dates, labels, and Linear link.
+*/
+.line.expandable {
+  cursor: pointer;
+}
+
+/* LIN-566: visible keyboard focus for expandable rows (WCAG 2.4.7). These rows
+   are role=button + tabindex=0 controls, so keyboard users need a focus cue. */
+.line.expandable:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+.line.expandable:hover .title {
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 2px;
+}
+
+/* Details panel shown when issue is expanded */
+.details {
+  line-height: 1.4;
+  padding: 0.2rem 0;
+  padding-left: 1.5ch;
+  overflow: hidden;
+}
+
+.detail-line {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 0.2rem;
+}
+
+.detail-line:last-of-type {
+  margin-bottom: 0;
+}
+
+.detail-text {
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  font-family: var(--font-content);
+}
+
+.detail-meta {
+  color: var(--muted);
+  font-size: var(--font-size-base);
+  flex: 1;
+  min-width: 0;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  font-family: var(--font-content);
+}
+
+/* =============================================================================
+   Issue Description Expansion (LIN-156)
+   =============================================================================
+   Expandable descriptions with markdown rendering and image support.
+*/
+.issue-description {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  margin-bottom: var(--space-2);
+}
+
+.issue-description .desc-truncated {
+  display: block;
+}
+
+.issue-description .desc-full {
+  display: block;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-right: var(--space-2);
+}
+
+.issue-description .desc-full-content {
+  display: block;
+}
+
+/* Markdown content styling within expanded descriptions */
+.issue-description .desc-full-content p {
+  margin: 0.5em 0;
+}
+
+.issue-description .desc-full-content p:first-child {
+  margin-top: 0;
+}
+
+.issue-description .desc-full-content ul,
+.issue-description .desc-full-content ol {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+}
+
+.issue-description .desc-full-content li {
+  margin: 0.25em 0;
+}
+
+.issue-description .desc-full-content code,
+.comment-body code,
+.task-edit-preview code {
+  background: var(--card);
+  padding: 0.1em 0.3em;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-base);
+}
+
+.issue-description .desc-full-content pre {
+  background: var(--card);
+  padding: 0.75em;
+  border-radius: 4px;
+  overflow-x: auto;
+  margin: 0.5em 0;
+}
+
+.issue-description .desc-full-content pre code {
+  background: none;
+  padding: 0;
+}
+
+.issue-description .desc-full-content blockquote,
+.task-edit-preview blockquote {
+  border-left: 3px solid var(--faint);
+  margin: 0.5em 0;
+  padding-left: 1em;
+  color: var(--muted);
+}
+
+.issue-description .desc-full-content a {
+  color: var(--brand-dim);
+}
+
+/* Images in expanded descriptions */
+.issue-description img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  margin: var(--space-2) 0;
+  display: block;
+}
+
+.issue-description .img-error {
+  color: var(--muted);
+  font-style: italic;
+  font-size: var(--font-size-sm);
+}
+
+/* Toggle button for description expand/collapse */
+.issue-desc-toggle {
+  color: var(--brand-dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+  padding: 0;
+  text-decoration: none;
+}
+
+.issue-desc-toggle:hover {
+  text-decoration: underline;
+}
+
+/* =============================================================================
+   Attachments Section (LIN-652)
+   =============================================================================
+   Hidden-by-default gallery of an issue's images (issue + comment), each fetched
+   through the /api/image relay. Thumbnails wrap responsively; click opens the
+   relayed image in a new tab.
+*/
+.attachments-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.attachment-item {
+  display: inline-block;
+  line-height: 0;
+}
+
+.attachment-image {
+  max-width: 160px;
+  max-height: 160px;
+  width: auto;
+  height: auto;
+  border: 1px solid var(--faint);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.attachment-item .img-error {
+  color: var(--muted);
+  font-style: italic;
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+/* =============================================================================
+   Comments Section (LIN-156)
+   =============================================================================
+   Collapsible comments list fetched on-demand.
+*/
+.comments-loading,
+.comments-error,
+.comments-empty {
+  color: var(--muted);
+  font-style: italic;
+  font-size: var(--font-size-base);
+  padding: var(--space-1) 0;
+}
+
+.comments-error {
+  color: var(--red);
+}
+
+.comments-list {
+  margin-top: var(--space-1);
+}
+
+.comment {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) 0 var(--space-2) var(--space-2h);
+  border-left: 2px solid var(--faint);
+}
+
+.comment:first-child {
+  margin-top: 0;
+}
+
+.comment-meta {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-1);
+  font-family: var(--font-content);
+}
+
+.comment-body {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--text);
+}
+
+.comment-body p {
+  margin: 0.25em 0;
+}
+
+.comment-body p:first-child {
+  margin-top: 0;
+}
+
+.comment-body p:last-child {
+  margin-bottom: 0;
+}
+
+.comment-body a {
+  color: var(--brand-dim);
+}
+
+/* =============================================================================
+   Responsive Breakpoints
+   =============================================================================
+   640px: Tablets and large phones - reduce padding, increase tap targets
+   400px: Small phones - further reduce padding and font sizes
+*/
+
+/* Tablets and large phones */
+@media (max-width: 640px) {
+  body {
+    padding: var(--space-3);
+  }
+
+  .nav-item {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    /* Label-to-value spacing, tightened from the base 0.5ch (LIN-2551). */
+    gap: 0.25ch;
+  }
+
+  .nav-value {
+    /* Tightened from 12ch (LIN-2551). This is the 481-640px band only; the
+       phone block below relaxes it to 10ch once the brand is out of the way.
+       Which values reach the cap depends entirely on the workspace — a long
+       organisation or team name will, `all` never does — so this is a bound
+       on the damage, not a claim that nothing hits it. */
+    max-width: 8ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Mobile dropdown panels: inline dropdown below nav item */
+  .nav-options-panel {
+    max-width: none;
+    margin-left: 1ch;
+  }
+
+  /* Hide backdrop overlay on mobile - not needed for inline dropdown */
+  .nav-dropdown-overlay {
+    display: none;
+  }
+
+  header {
+    margin-bottom: var(--space-4);
+  }
+
+  h1 {
+  }
+
+  .page-header h1 {
+    font-size: 1.3rem;
+  }
+
+  /* Reduce vertical spacing on issue lines */
+  .line {
+    padding: 2px 0;
+    /* Allow trailing badges to wrap to their own line instead of squeezing
+       the flex:1 title into a narrow column (LIN-423). */
+    flex-wrap: wrap;
+  }
+
+  /* On narrow screens the project name badge drops to its own line beneath the
+     title rather than competing for horizontal space (LIN-423). flex-basis:100%
+     forces the wrap; order:1 moves it past the toggle so the toggle stays on the
+     title's row. The left indent aligns it under the title text (past the state
+     icon). Applies to both In Progress and Recent activity rows. LIN-4139: the Up next "why" line takes the same line. */
+  .in-progress-project,
+  .up-next-why {
+    flex-basis: 100%;
+    order: 1;
+    margin-left: 2.4ch;
+  }
+
+  /* LIN-3833: the state words take the same line under the title, aligned as the project badge is. */
+  .row-state {
+    flex-basis: 100%;
+    order: 1;
+    margin-left: 2.4ch;
+    padding-left: 0;
+    white-space: normal;
+  }
+
+  .project-header {
+    padding: 0.4rem 0;
+  }
+
+  .project-description {
+    margin-bottom: var(--space-2);
+  }
+
+  /* Larger tap targets for touch devices (44px minimum recommended) */
+  .toggle {
+    padding: var(--space-2) var(--space-2h);
+    margin: -var(--space-2) -var(--space-2h) -var(--space-2) var(--space-2);
+  }
+
+  .completed-toggle {
+    margin-left: 3ch;
+    padding: var(--space-2) 0;
+    display: block;
+  }
+
+  .details {
+    padding-left: var(--space-2h);
+  }
+
+  /* LIN-4010: Home's opened task takes the row's full width on a phone (its content is at least 340px at 390). */
+  .details:has(> .opened-task) {
+    padding-left: 0;
+  }
+
+  /* Disable hover underline on touch devices (no hover state) */
+  .line.expandable:hover .title {
+    text-decoration: none;
+  }
+}
+
+/* Small phones */
+@media (max-width: 400px) {
+  body {
+    padding: var(--space-2h);
+  }
+
+  header {
+    margin-bottom: var(--space-3);
+  }
+
+  h1 {
+  }
+
+  .page-header h1 {
+    font-size: 1.2rem;
+  }
+
+  .project {
+    margin-bottom: var(--space-4);
+  }
+
+  .running-section,
+  .up-next-section {
+    margin-bottom: var(--space-4);
+  }
+
+}
+
+/* On a phone (LIN-4009, LIN-2551): the wordmark stays, and the filter line's team and assignee share one line. The
+   old bar's sticky offsets and its workspace line (LIN-4024) went with the bar (LIN-4568). */
+@media (max-width: 480px) {
+  /* Lever 2 (LIN-4009): below 361px the ".cat" accent (aria-hidden) goes, so "harbour" fits the band beside its actions. */
+  @media (max-width: 360px) {
+    .wordmark-accent {
+      display: none;
+    }
+  }
+
+  /* 8ch keeps each value narrow enough that the filter line holds a team and an
+     assignee at 360px with a margin that survives another machine's font metrics.
+     A 10ch cap fitted locally and still wrapped on CI at exactly that width and
+     that filter state (LIN-2551). */
+  .nav-value {
+    max-width: 8ch;
+  }
+}
+
+/* =============================================================================
+   Setup Notice (Local Development)
+   =============================================================================
+   Shown on landing page when running locally with no auth configured.
+   Uses box-drawing characters to match CLI aesthetic.
+*/
+.setup-notice {
+  margin: var(--space-4) auto;
+  max-width: 60ch;
+  padding: var(--space-2h) var(--space-3);
+  background: var(--card);
+  border-radius: 4px;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.setup-notice p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.setup-notice code {
+  background: var(--bg);
+  padding: 0.1rem 0.3rem;
+  border-radius: 2px;
+  font-size: var(--font-size-sm);
+}
+
+.setup-notice a {
+  color: var(--blue);
+}
+
+.truncation-notice {
+  margin: var(--space-4) auto;
+  max-width: 60ch;
+  padding: var(--space-2h) var(--space-3);
+  background: var(--card);
+  border-radius: 4px;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.truncation-notice p {
+  margin: 0;
+  color: var(--amber-dim);
+}
+
+/* LIN-4552: a source that did not load (lib/render.js degradedHtml) is one small line, not a box. */
+.source-notice {
+  margin: var(--space-2) auto;
+  max-width: 60ch;
+  font-size: var(--font-size-sm);
+  color: var(--amber-dim);
+}
+.source-notice a { color: inherit; }
+
+/* =============================================================================
+   Sign-in and connect pages (lib/render-pages.js, lib/render-email-auth.js)
+   =============================================================================
+   The forms and buttons of the sign-in, picker and consent pages, in the public frame (LIN-4567).
+   Primary CTA is a filled brand action (mirrors the primary button idiom); the
+   GitHub CTA is a differentiated outline variant so the two never read alike.
+*/
+/* LIN-4567: the sign-in and error pages sit in the public frame, which owns the left edge and the heading, so their
+   body starts at that edge under the h1 (it was centred, 4rem down, under a centred "Harbour"). */
+.login-container {
+  max-width: 40em;
+}
+
+.login-container p {
+  color: var(--muted);
+  margin-bottom: var(--space-4);
+  font-family: var(--font-content);
+}
+
+.login-button {
+  display: inline-block;
+  padding: var(--space-2h) var(--space-4);
+  background: var(--brand);  /* product accent (teal, LIN-860) — no more hard-coded purple */
+  color: var(--bg);
+  text-decoration: none;
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  font-family: var(--font-content);
+  /* LIN-2400: on a <button> (unlike <a>) this class has no UA reset to
+     inherit from, so it rendered at the UA default 13.3333px/cursor:default
+     instead of matching the 16px/pointer look every <a class="login-button">
+     already had. Explicit here so every use site (merge confirm/decline,
+     GitHub/Jira/Projects pickers) gets deliberate sizing, not a UA default. */
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.login-button:hover {
+  background: color-mix(in srgb, var(--brand) 85%, black);
+  border-color: color-mix(in srgb, var(--brand) 85%, black);
+}
+
+/* Differentiated-secondary pattern: a chromeless outline that reads as
+   visually subordinate to the filled primary .login-button, so the two never
+   look alike. Originally the GitHub CTA's alternate-provider treatment;
+   LIN-2400 reuses it verbatim for the account-merge decline action so the
+   safe "keep them separate" choice is never visually identical to the
+   irreversible merge action beside it. */
+.login-button-github,
+.login-button-secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+.login-button-github:hover,
+.login-button-secondary:hover {
+  background: var(--card-h);
+  border-color: var(--border-strong);
+}
+
+/* Repo picker (LIN-2820) — a radio-row list inside the shared .login-container
+   shell. Deliberately its OWN classes: .github-repo-form/.github-repo-select
+   are shared, unstyled hooks reused by four other renderers (Jira PAT, Jira
+   site picker, merge-confirm, OpenRouter consent)
+   — styling those here would leak into all four. Left-aligned locally
+   (overriding .login-container's centered text) without touching the shared
+   rule itself, since other login-styled pages still rely on it being centered.
+   Semantic tokens only, so it is dark-safe under .theme-dark with no new
+   custom properties. */
+.repo-picker-list {
+  text-align: left;
+  margin: var(--space-3) 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+}
+
+.repo-picker-group + .repo-picker-group {
+  margin-top: var(--space-3);
+}
+
+.repo-picker-group-heading {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-content);
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.repo-picker-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6ch;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+
+.repo-picker-row[hidden] {
+  display: none;
+}
+
+.repo-picker-slug {
+  font-family: var(--font-structural);  /* machine fact — mono, per the LIN-785 split */
+  color: var(--text);
+}
+
+.repo-picker-add-link {
+  display: block;
+  margin: var(--space-2) 0;
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--brand);
+}
+
+.repo-picker-add-link:hover {
+  text-decoration: underline;
+}
+
+.repo-picker-filter {
+  display: block;
+  width: 100%;
+  max-width: 40ch;
+  margin: var(--space-2) 0;
+  padding: 0.4rem 0.6rem;
+  font-family: var(--font-content);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* LIN-3763: login/error shells left links and native controls at UA defaults
+   (rgb(0,0,238) on #16181d = 1.89:1; white native boxes). Shared rules keyed on
+   the hooks the renderers already emit; colours/borders only — no layout on the
+   shared .github-repo-* hooks (see LIN-2820 note above). Control look mirrors
+   .repo-picker-filter. Class-bearing anchors keep their own rules. */
+.login-input,
+select.github-repo-select {
+  font-family: var(--font-content);
+  font-size: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.6rem;
+}
+
+/* The Jira site picker (lib/render-pages.js renderJiraSiteSelectPage): a native select sizes itself to its longest
+   option, so a long site name pushed it past a phone's edge (Design & Interface Review, 8 Nov.). Keyed on this page's
+   own id, so the shared .github-repo-select hook above stays layout-free. */
+select#jira-site-select {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.repo-picker-row input[type="radio"] {
+  accent-color: var(--brand);
+}
+
+.login-container a:not([class]),
+.error-container a:not([class]) {
+  color: var(--blue);
+}
+
+.repo-picker-truncated-note {
+  margin: var(--space-2) 0 0;
+  font-size: 0.85em;
+  color: var(--amber-dim);
+}
+
+/* =============================================================================
+   Landing (LIN-726, Harbour brand S4)
+   =============================================================================
+   The unauthenticated landing adopts the Harbour visual system: the anchor mark
+   + lowercase wordmark in teal, a faint teal grid background, and a genuine
+   light/dark response. Everything is brand-tokened (--teal / --teal-soft from
+   S2), and typography stays the product's mono (--font-structural) + sans
+   (--font-content) stacks — no serif (DM Serif is explicitly rejected).
+
+   Scope is `body.is-landing` only, so the authenticated app's default-light
+   chrome is untouched. */
+
+body.is-landing {
+  /* Faint teal grid. Two layered gradients draw a 1px line on a 32px cell;
+     --teal-soft keeps them barely-there so the CLI tree stays legible on top.
+     `fixed` so the grid sits still while the page scrolls. */
+  background-image:
+    linear-gradient(to right, var(--teal-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--teal-soft) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+  background-attachment: fixed;
+}
+
+.landing-hero {
+  text-align: center;
+  margin: 3rem 0 4rem;
+}
+
+/* Anchor mark (S1) painted in the brand teal token; sizing the inline SVG. */
+.landing-mark {
+  color: var(--teal);
+  line-height: 0;
+  margin-bottom: var(--space-3);
+}
+
+.landing-mark svg {
+  width: 56px;
+  height: 56px;
+}
+
+/* Lowercase wordmark on the CLI mono stack — the page's single <h1>. */
+.landing-wordmark {
+  font-family: var(--font-structural);
+  font-size: 2.75rem;
+  font-weight: normal;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0;
+}
+
+.landing-wordmark-accent {
+  color: var(--teal);
+}
+
+.landing-tagline {
+  font-family: var(--font-content);
+  color: var(--muted);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+/* The plain definition under the tagline (LIN-3980): the sentence a cold
+   visitor reads first, so it takes the text colour, not the dim tagline's. */
+.landing-plain {
+  font-family: var(--font-content);
+  color: var(--text);
+  max-width: 34rem;
+  margin: 0 auto var(--space-4);
+  line-height: 1.5;
+}
+
+.landing-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2h);
+}
+
+/* The sign-in buttons are the shared .btn (renderButton), Linear as .btn--primary
+   (LIN-3980 outcome 9). `.landing-cta` sets only the hero's size. It is scoped
+   under .landing-ctas so it beats .btn's own padding and height. */
+.landing-ctas .landing-cta {
+  padding: var(--space-2h) var(--space-4);
+  font-size: 1.05rem;
+}
+
+/* Linear keeps the shared primary fill and takes the landing's ink: --on-brand
+   clears AA on the teal fill in both themes, where .btn--primary's own ink does not. */
+.landing-ctas .landing-cta-linear {
+  color: var(--on-brand);
+}
+
+@media (max-width: 480px) {
+  .landing-ctas {
+    flex-direction: column;
+  }
+  .landing-ctas .landing-cta {
+    width: 100%;
+    max-width: 18rem;
+  }
+  .landing-wordmark {
+    font-size: 2.25rem;
+  }
+}
+
+/* =============================================================================
+   Error Page
+   =============================================================================
+   Friendly error display for OAuth and other errors.
+*/
+/* LIN-4567: in the public frame, at its left edge under the page's h1. The heading that was an `.error-title` h2
+   (LIN-2401) is the frame's h1 now, so its rule went with it. */
+.error-container {
+  max-width: 40em;
+}
+
+.error-message {
+  color: var(--muted);
+  margin-bottom: var(--space-5);
+  font-family: var(--font-content);
+  line-height: 1.5;
+}
+
+/* Self-diagnosing detail block (reason/type/code/time) on error pages. Subdued,
+   monospace, terminal-aesthetic — safe to quote in a bug report. */
+.error-details {
+  text-align: left;
+  display: inline-block;
+  margin: 0 auto var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.02);
+  font-family: var(--font-structural);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.error-detail-key {
+  display: inline-block;
+  min-width: 4.5rem;
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+.error-detail-value {
+  color: var(--text);
+}
+
+.error-home-link {
+  display: block;
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+}
+
+.error-home-link:hover {
+  color: var(--text);
+}
+
+/* =============================================================================
+   Prompt Container
+   =============================================================================
+   `renderPromptContainer` remains for the periodical Mint / Mint+Autopilot rows
+   and the landing/description "Setup Prompt". The opened-task prompt UI moved to
+   the shared `PromptSection` component (LIN-2944 P1), whose styles live in
+   public/swipe.css; the old `.label-prompt*` / `.suggest-btn` rules were retired.
+*/
+
+/* Prompt container - appears below metadata when label is clicked */
+.prompt-container {
+  margin-top: var(--space-2h);
+  padding: var(--space-2h);
+  background: var(--card);
+  border: 1px solid var(--faint);
+  border-radius: 4px;
+}
+
+.prompt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.prompt-name {
+  font-family: var(--font-content);
+  font-weight: 500;
+  font-size: var(--font-size-base);
+  color: var(--text);
+}
+
+.prompt-copy,
+.prompt-download {
+  background: none;
+  border: 1px solid var(--faint);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.prompt-copy:hover,
+.prompt-download:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+
+/* Prompt action buttons container */
+.prompt-actions {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+/* Dispatch disclosure trigger — mirrors .prompt-dispatch (blue accent) so the
+   single "Dispatch ▾" entry point reads as the primary dispatch affordance. */
+.dispatch-disclosure {
+  background: none;
+  border: 1px solid var(--brand-dim);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--brand-dim);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  user-select: none;
+}
+
+.dispatch-disclosure:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+/* Inline options panel revealed by the disclosure trigger. Show/hide is driven
+   by the global .hidden class; when shown it lays its targets out in a row. */
+.prompt-options {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Dispatch button - similar to copy but with accent color */
+.prompt-dispatch {
+  background: none;
+  border: 1px solid var(--brand-dim);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--brand-dim);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.prompt-dispatch:hover {
+  background: var(--brand);
+  color: var(--bg);
+}
+
+.prompt-dispatch.dispatched {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* Proxy toggle button - toggles proxy API instructions in prompts */
+/* LIN-738: resting state uses --fg-dim (readable interactive control), not the
+   structural box-drawing token --fg-vdim, which rendered the button effectively
+   invisible at rest (1.16:1). Same token-misuse class LIN-570 fixed. Hover lifts
+   to full --fg so the affordance is still distinguishable from rest. */
+.prompt-proxy-toggle {
+  background: none;
+  border: 1px solid var(--muted);
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  margin-left: var(--space-1);
+}
+
+.prompt-proxy-toggle:hover {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+/* LIN-525 #1: active look is driven by a single body attribute, not a per-button
+   class — so +proxy buttons injected after page load (lazy issue-detail blocks,
+   swipe re-renders) inherit the state automatically and can't render "off" while
+   the toggle is functionally on. */
+body[data-proxy-active="true"] .prompt-proxy-toggle {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* LIN-191: Disabled state for prompt action buttons during loading/streaming */
+.prompt-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* =============================================================================
+   Dispatch Execution Controls (model/harness) — LIN-1096
+
+   Shared across every dispatch-time surface (Dispatch page, dashboard tree,
+   prompt-compose section, Suggested-next-run) via window.renderDispatchExecControls
+   (public/common.js) — this is the one stylesheet all four surfaces load.
+   Mirrors the settings page's dispatch-defaults control shape (settings.css,
+   LIN-1095) with its own class names, since settings.css isn't loaded here.
+   ============================================================================= */
+.dispatch-exec-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.dispatch-exec-harness-select,
+.dispatch-exec-model {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.dispatch-exec-harness-select {
+  min-width: 9ch;
+}
+
+.dispatch-exec-model {
+  min-width: 12ch;
+}
+
+.dispatch-exec-harness-select:focus,
+.dispatch-exec-model:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.dispatch-exec-model::placeholder,
+.dispatch-exec-model-other::placeholder {
+  color: var(--muted);
+}
+
+/* `other…` free-text escape hatch (LIN-2719) — same control shape as the
+   select it sits beside; .hidden (above) toggles it on the `other…` sentinel. */
+.dispatch-exec-model-other {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 12ch;
+}
+
+.dispatch-exec-model-other:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+/* Free-marker hint line (LIN-2719) — never option text (data-free rides the
+   <option> instead), matching the Workspace AI Model pricing hint's convention. */
+.dispatch-exec-model-hint {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Mobile (LIN-2719): a real <select> replaces the free-text <input list=…>
+   this ticket was filed against, but a cramped fixed min-width control is
+   still a poor tap target at phone width — go full-width like the Settings
+   dispatch-defaults rows already do (settings.css:556-562). */
+@media (max-width: 480px) {
+  .dispatch-exec-harness-select,
+  .dispatch-exec-model,
+  .dispatch-exec-model-other {
+    min-width: 100%;
+  }
+}
+
+/* Preset picker (LIN-1391 S9) — same control shape as the exec controls above,
+   rendered client-side into .dispatch-preset-picker-container. */
+.dispatch-preset-select {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 12ch;
+}
+
+.dispatch-preset-select:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+/* Read-only resolved-selection reflection (LIN-2719 S4) — "so it is clear
+   what will run" without filling the authorable exec-controls inputs. */
+.dispatch-preset-reflection {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Empty-picker "create a preset" link (LIN-2719 S3). */
+.dispatch-preset-create-link {
+  font-size: var(--font-size-sm);
+}
+
+/* Prompt text - monospace, preserves formatting */
+.prompt-text {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  margin: 0;
+  max-height: 400px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Mobile adjustments for prompt container */
+@media (max-width: 640px) {
+  .prompt-container {
+    padding: var(--space-2);
+  }
+
+  .prompt-text {
+    max-height: 300px;
+  }
+}
+
+/* =============================================================================
+   Markdown Rendering in Prompts and Reasoning
+   =============================================================================
+   Styles for rendered markdown content (via marked.js library).
+   Applied to .prompt-text containers.
+*/
+
+/* Shared markdown container styles */
+.prompt-text {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+
+/* Headers - h1 rendered as h2 size, h2 as h3, etc. */
+.prompt-text h1,
+.prompt-text h2 {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+  margin: 1em 0 0.5em 0;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--faint);
+}
+
+.prompt-text h1:first-child,
+.prompt-text h2:first-child {
+  margin-top: 0;
+}
+
+.prompt-text h3,
+.prompt-text h4 {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+  margin: 0.75em 0 0.4em 0;
+}
+
+/* Paragraphs */
+.prompt-text p {
+  margin: 0.5em 0;
+}
+
+.prompt-text p:first-child {
+  margin-top: 0;
+}
+
+.prompt-text p:last-child {
+  margin-bottom: 0;
+}
+
+/* Bullet and numbered lists */
+.prompt-text ul,
+.prompt-text ol {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+}
+
+.prompt-text li {
+  margin: 0.2em 0;
+  line-height: 1.4;
+}
+
+/* Code blocks */
+.prompt-text pre {
+  background: var(--bg);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  padding: 0.75em;
+  margin: 0.5em 0;
+  overflow-x: auto;
+}
+
+.prompt-text pre code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-base);
+  color: var(--text);
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+/* Inline code */
+.prompt-text code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--bg);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  padding: 0.1em 0.3em;
+}
+
+/* Bold text */
+.prompt-text strong {
+  font-weight: 600;
+}
+
+/* Links */
+.prompt-text a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.prompt-text a:hover {
+  text-decoration: underline;
+}
+
+.footer-link {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.footer-link:hover {
+  color: var(--brand-dim);
+  text-decoration: underline;
+}
+
+.footer-ai-status {
+  text-decoration: none;
+}
+
+.footer-ai-status.connected {
+  color: var(--green);
+}
+
+.footer-ai-status.env {
+  color: var(--muted);
+}
+
+.footer-ai-status.free {
+  color: var(--yellow);
+}
+
+.footer-ai-status.disconnected {
+  color: var(--muted);
+}
+
+.footer-ai-status:hover {
+  color: var(--brand-dim);
+}
+
+/* Workspace model indicator, populated client-side next to the AI status. */
+.footer-ai-model {
+  color: var(--muted);
+}
+
+.footer-ai-model:not(:empty)::before {
+  content: " · ";
+  color: var(--muted);
+}
+
+/* =========================================================================
+   Section component (LIN-461, Phase A.1)
+
+   Canonical in-card section wrapper + heading, built on Phase-0 tokens. This
+   is the single owner of section styling: the per-page variant rules
+   (.dispatch-section / .proxy-section / .settings-section / .prompts-section /
+   .custom-prompts-section / .legal-section box+margin) were retired into it.
+   A few of those class NAMES survive on the markup as pure behavioural/test
+   hooks (dispatch.js `.closest()`, `.X-section .line` descendant scoping, and
+   E2E selectors) — they carry no styling of their own.
+
+   `--boxed` is the dispatch/proxy/settings light box; its move to --radius-sm
+   (3px, was 4px) and --bg-alt (0.03, was 0.02) is the deliberate, reviewed
+   token-convergence pixel shift on those three pages + /styleguide.
+   ========================================================================= */
+.section {
+  margin-bottom: var(--space-5);
+}
+
+.section--boxed {
+  padding: var(--space-3);
+  background: var(--inset);
+  border-radius: var(--radius-sm);
+}
+
+/* Scoped under .section so the generic `.section-header` name can't collide
+   with the unrelated `.section-header` on the audit dashboard (audit.js), which
+   has its own baseline and never sits inside a `.section`. */
+.section .section-header {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  color: var(--text);
+  margin: 0 0 var(--space-2h) 0;
+}
+
+/* Underlined heading — prompts catalog. Additive over .section-header. */
+.section .section-header--ruled {
+  font-size: 1.1em;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--faint);
+}
+
+/* =============================================================================
+   Page Header (LIN-462, Phase A.2)
+   Canonical home for the page-level <h1> + optional subtitle, rendered by
+   renderPageHeader() (lib/components/page-header.js). The layout (left-aligned,
+   margin, the 24px title) is `.page-header` above (LIN-4009); this block owns
+   the subtitle, absorbing the former per-page `*-subtitle` rules.
+   `0.9em` has no exact Phase-0 token, so it stays a
+   literal — preserving the prior look byte-for-byte (LIN-461 convention).
+   ============================================================================= */
+.page-header__subtitle {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  margin-top: var(--space-2);
+}
+
+/* =============================================================================
+   Field (LIN-463, Phase A.3)
+   Canonical horizontal dim-label + value row, rendered by renderField()
+   (lib/components/field.js). Absorbs the byte-identical per-page label/value
+   rules — .dispatch-label/.dispatch-value, .proxy-label, and (Session 2) the
+   settings .settings-label/.settings-value. The settings semantic value variants
+   (.connected/.disconnected/… colours) survive as no-style hooks on
+   `settings-value`, not as duplicated row CSS. The row (.field) carries the same
+   flex/spacing/font as the shared `.X-section .line` rule it converges, so a
+   migrated field row renders byte-for-byte; the `.line` NAME stays on the
+   non-field rows in those sections.
+   ============================================================================= */
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  padding: 0.4rem 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+}
+
+.field-label {
+  color: var(--muted);
+  min-width: 10ch;
+  flex-shrink: 0;
+}
+
+.field-value {
+  color: var(--text);
+}
+
+/* =============================================================================
+   Inline link and text control (LIN-3889)
+   One body each. `.settings-link` was byte-identical in settings.css and audit.css; the text
+   control is `.token-label-input` (its body is here, its focus in common-actions.css).
+   ============================================================================= */
+.settings-link {
+  color: var(--brand-dim);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  margin-left: var(--space-2);
+}
+
+.settings-link:hover {
+  text-decoration: underline;
+}
+
+/* LIN-3889: the breadcrumb back-link, one body for the three drill-down pages. Session's was
+   promoted above the title (LIN-1225) so the page opens with an orientation cue; Task edit and
+   create match its rhythm so drill-down pages open the same way. `.settings-back` (settings.css) is a named variant of this decision. LIN-4562: the frame's
+   "← <parent>" (`.frame-back`, lib/components/frame.js) is the same link, and replaces the others as pages move
+   (LIN-4563: the task family's three went with it). */
+.frame-back {
+  display: inline-block;
+  margin: var(--space-1) 0 var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+.frame-back:hover { color: var(--brand); }
+
+/* LIN-4562: the frame's search fields share the text control's body (public/frame.css only sets their width). Their
+   focus is the house ring, not the blue border below, which lin-4009-blue-sweep keeps to its named members. */
+.token-label-input,
+.frame-search__input,
+.search-page__input {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 18ch;
+}
+
+/* The border turns blue on focus, and the default ring is kept for keyboard focus (LIN-786: never
+   kill focus outright). The old `.model-select:focus` rule that removed the outline for every focus,
+   mouse or keyboard, is gone (LIN-3889). */
+.token-label-input:focus {
+  border-color: var(--blue);
+}
+
+.token-label-input:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* LIN-3889 (Consolidate): the phone wrap for every key/value row. The three per-section `.line`
+   copies (dispatch.css, proxy.css, settings.css) each carried it at 640px; bare `.field` rows,
+   which are Dispatch's, /styleguide's and Audit's client-built rows, did not wrap. Tree rows that
+   wrapped already get it from the `.line` phone rule below, so only bare `.field` changes. */
+@media (max-width: 640px) {
+  .field {
+    flex-wrap: wrap;
+  }
+}
+
+/* =========================================================================
+   Card (LIN-468, Phase A.4)
+   Canonical slot-based content card, rendered by renderCard()
+   (lib/components/card.js). Absorbs the near-duplicate per-page card chrome —
+   the .prompt-card container + .prompt-header row and the .custom-prompt-card
+   container + .custom-prompt-header row. Those variant class NAMES survive on
+   the markup as no-style semantic/E2E hooks (referenced by E2E specs and
+   client JS), riding alongside `.card`/`.card-header`; the styling lives here.
+   Tokenised throughout: the move to --space-3 padding, --bg-alt fill,
+   --border-subtle hairline and --radius-sm (3px) corners is the deliberate,
+   reviewed pixel shift on /prompts, /prompts/custom and /styleguide. Tag/chip
+   styling inside .card-labels is intentionally NOT here — LIN-465 owns it.
+   ========================================================================= */
+.card {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  background: var(--inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+/* State accent — a thicker colored left border over the base hairline. */
+.card-accent {
+  border-left-width: 3px;
+}
+
+.card-accent--in-progress { border-left-color: var(--yellow); }
+.card-accent--done { border-left-color: var(--green); }
+.card-accent--todo { border-left-color: var(--muted); }
+.card-accent--backlog { border-left-color: var(--faint); }
+.card-accent--failed { border-left-color: var(--red); }
+
+.card-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.card-title {
+  font-family: var(--font-content);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.card-meta {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.card-labels {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+/*
+   Status Pill (LIN-465, Phase A.5)
+   The canonical state→glyph+label pill. Shares card-accent's state vocabulary
+   and Phase-0 color tokens so a pill and a card accent compose on one interface.
+   Ship and swipe emit this class next to their per-page classes; the per-page
+   pill CSS (swipe .state.*, …) still coexists with it.
+*/
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.1rem 0.45rem;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--muted);
+  background: var(--inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+}
+
+.status-pill__char {
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
+}
+
+/* State color modifiers — same state→token mapping as .card-accent--*. */
+.status-pill--in-progress { color: var(--amber-dim); }
+.status-pill--done { color: var(--green); }
+.status-pill--todo { color: var(--muted); }
+/* Idle/backlog on the semantic slate idle token (LIN-850) — the AA-safe slate
+   text companion, replacing the too-faint --fg-vdim. */
+.status-pill--backlog { color: var(--slate-dim); }
+.status-pill--failed { color: var(--red); }
+
+/* Neutral, stateless label/tag chip (no state color). */
+.status-pill--tag { color: var(--muted); }
+
+/*
+   Bare variant (LIN-850) — a box-less status pill that renders pixel-identically
+   to the legacy `.state` inline glyph, so the project-tree rows (lib/render.js)
+   route through the shared status primitive WITHOUT gaining the locked-forbidden
+   pill/card chrome. It strips the chip (padding/bg/border/radius/gap) and
+   reproduces `.state` exactly: 0.9em glyph, 0.5ch trailing gutter, 0.85 opacity.
+   The color still comes from the `.status-pill--<state>` modifiers above, so the
+   tree keeps its per-state vocabulary. Box-drawing scaffolding is separate DOM
+   and stays byte-for-byte (LIN-782 lock).
+*/
+.status-pill--bare {
+  padding: 0;
+  gap: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  font-size: var(--font-size-base);
+  line-height: inherit;
+  margin-right: 0.5ch;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+.status-pill--bare .status-pill__char {
+  min-width: 0;
+  text-align: inherit;
+}
+
+/*
+   Run-status extension (LIN-786, Theme S2)
+   The autopilot run-status vocabulary on the SAME seam: a leading dot (the
+   bright fill token) + an AA-safe `-dim` label colour. State is dot + label,
+   never colour alone. `done` is shared with the issue-state vocabulary above
+   and keeps its --green text; `running/error/queued` are additive.
+*/
+.status-pill__dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: currentColor;  /* overridden per-state below; --tag falls back to text colour */
+  flex-shrink: 0;
+}
+
+.status-pill--running { color: var(--amber-dim); }
+/* LIN-4009: a task waiting on a person (the header's needs-you state) reads red, as its row does. */
+.status-pill--needs-you { color: var(--red-dim); }
+.status-pill--needs-you .status-pill__dot { background: var(--red); }
+.status-pill--error   { color: var(--red-dim); }
+.status-pill--queued  { color: var(--slate-dim); }
+
+/* The dot uses the bright fill token (decorative, ≥3:1 non-text), while the
+   label stays on the AA-safe `-dim` text colour above. */
+.status-pill--running .status-pill__dot { background: var(--amber); }
+.status-pill--done    .status-pill__dot { background: var(--green); }
+.status-pill--error   .status-pill__dot { background: var(--red); }
+.status-pill--queued  .status-pill__dot { background: var(--slate); }
+
+/* The running dot pulses to read as "live". This is the ONE pulse rule for the
+   whole app, gated by prefers-reduced-motion: no-preference — a reduced-motion
+   user gets no animation at all (not merely a zeroed duration via the global
+   neutralizer). No page-local duplicate. */
+@media (prefers-reduced-motion: no-preference) {
+  .status-pill--running .status-pill__dot {
+    animation: pulse var(--motion-pulse) ease-in-out infinite;
+  }
+}
+
+/* =============================================================================
+   Theme S2 Primitives (LIN-786)
+   =============================================================================
+   Theme-owned, page-agnostic primitives composed by LIN-783 (Observation) and
+   reusable anywhere. Every rule reads the semantic token layer ONLY (no raw hex,
+   no page logic). Interactive members inherit the global S1 `:focus-visible`
+   ring (none suppresses it); primary Button + IconButton meet the 40px
+   touch-target floor. Server render helpers live in lib/components/*.js. */
+
+/* --- Button (default / primary / ghost) ------------------------------------ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:hover { background: var(--card-h); border-color: var(--border-strong); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Primary: filled brand action. ≥40px touch target (a11y floor §11). */
+.btn--primary {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  color: var(--bg);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.btn--primary:hover {
+  background: color-mix(in srgb, var(--brand) 85%, black);
+  border-color: color-mix(in srgb, var(--brand) 85%, black);
+}
+
+/* Ghost: chromeless until hover (toolbar-dense rows). */
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn--ghost:hover { background: var(--card-h); color: var(--text); border-color: transparent; }
+
+/* Tones and the quiet label (LIN-3889, decision 6). One rule body per look, shared by the canonical
+   names and the `.action-btn` aliases the tail still uses, so the look lives here once:
+     .btn--quiet + tone   the chromeless tinted label (today's `.action-btn`). Used on its own, not with
+                          `.btn`: its geometry is the label's, which these surfaces were drawn with.
+     .btn + .btn--red     the ask-in-place confirm and the key revoke: the bordered `.btn` in a tone.
+   The ask's teal confirm is `.btn--primary` (LIN-3890), so `.btn--teal` had no emitter and is gone.
+   Tints derive from the status token via color-mix, so they rebind under .theme-dark (LIN-786). */
+.action-btn,
+.btn--quiet {
+  background: none;
+  border: none;
+  padding: 0.2rem var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+
+/* Disabled: faded, not clickable (proxy's event pager; now every quiet button, see the PR). */
+.action-btn:disabled,
+.btn--quiet:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Green: primary / save actions. */
+.action-btn.save,
+.btn--green {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+.action-btn.save:hover,
+.btn--green:hover {
+  background: color-mix(in srgb, var(--green) 22%, transparent);
+}
+
+/* Connect / link actions: a quiet brand tone (LIN-4009). The name stays until LIN-4015 retires the tone names. */
+.action-btn.connect,
+.btn--blue {
+  color: var(--brand-dim);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+.action-btn.connect:hover,
+.btn--blue:hover {
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+
+/* Red: destructive actions. Quiet, so the text is --red (the confirm below is the dim text). */
+.action-btn.disconnect,
+.action-btn.logout,
+.btn--red {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.action-btn.disconnect:hover,
+.action-btn.logout:hover,
+.btn--red:hover {
+  background: color-mix(in srgb, var(--red) 22%, transparent);
+}
+
+/* The bordered confirm (ask in place) and key revoke: `.btn` in a tone. The dim text is the AA-safe
+   token the Settings red and teal rows already use. Tinted, not solid: whether Rebuild wants a solid
+   fill is an open question in the PR. These sit after `.btn:hover`, so the tint wins on hover too. */
+.btn.btn--red {
+  color: var(--red-dim);
+  border-color: var(--red);
+}
+.btn.btn--red:hover { border-color: var(--red); }
+.btn__icon { display: inline-flex; }
+
+/* --- Icon Button ----------------------------------------------------------- */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;   /* §11 touch-target floor */
+  min-height: 40px;
+  padding: var(--space-1);
+  color: var(--muted);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.icon-btn:hover { color: var(--text); background: var(--card-h); border-color: var(--border-strong); }
+.icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.icon-btn--ghost { background: transparent; border-color: transparent; }
+.icon-btn--ghost:hover { background: var(--card-h); border-color: transparent; }
+.icon-btn__icon { display: inline-flex; }
+
+/* --- Icon ------------------------------------------------------------------ */
+.icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;  /* optically centre against text */
+  flex-shrink: 0;
+}
+
+/* --- Tag (soft sans label) + Chip (mono data) ------------------------------ */
+.tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5ch;
+  padding: 0.1rem var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text);
+  background: var(--card-h);
+  border-radius: var(--radius-sm);
+}
+.tag__count { font-family: var(--font-structural); color: var(--muted); }
+.tag--brand   { color: var(--brand-dim); background: var(--teal-soft); }
+.tag--running { color: var(--amber-dim); }
+.tag--done    { color: var(--green-dim); }
+.tag--error   { color: var(--red-dim); }
+.tag--queued  { color: var(--slate-dim); }
+
+.chip {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  background: var(--inset);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+/* --- Accent Bar (3px status stripe) ---------------------------------------- */
+.accent-bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--slate);
+}
+.accent-bar--vertical { width: 3px; height: auto; align-self: stretch; min-height: 1em; }
+
+.accent-bar--running,    .accent-bar--in-progress { background: var(--amber); }
+.accent-bar--done        { background: var(--green); }
+.accent-bar--error,      .accent-bar--failed      { background: var(--red); }
+.accent-bar--queued,     .accent-bar--todo,
+.accent-bar--backlog     { background: var(--slate); }
+
+/* --- Segment Bar (generic equal-cell track) -------------------------------- */
+.segment-bar {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.segment-bar__cell {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--bg);
+  background: var(--faint);
+}
+.segment-bar__cell--running { background: var(--amber); }
+.segment-bar__cell--done    { background: var(--green); }
+.segment-bar__cell--error   { background: var(--red); }
+.segment-bar__cell--queued  { background: var(--slate); }
+.segment-bar__cell--empty   { background: var(--faint); }
+.segment-bar__count { color: inherit; }
+
+/* --- Disclosure (native <details>) ----------------------------------------- */
+.disclosure { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-content);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+.disclosure__summary::-webkit-details-marker { display: none; }
+.disclosure__caret {
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--motion-fast) ease;
+  flex-shrink: 0;
+}
+.disclosure[open] > .disclosure__summary .disclosure__caret { transform: rotate(90deg); }
+.disclosure__body {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--line-soft);
+  color: var(--text);
+}
+
+/* --- Surface / InsetPanel -------------------------------------------------- */
+.surface {
+  padding: var(--space-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.surface--inset { background: var(--inset); border-color: var(--line-soft); }
+.surface--raised { background: var(--raised); box-shadow: var(--shadow); }
+
+/*
+   Badge convergence anchor (LIN-477, Phase B.2)
+   Semantic hook emitted by client badge JS alongside each retained per-page
+   hook class (label-tag, cell-stage-badge, loop-stage, overlay-badge,
+   foreman-label-tag, swipe-label-tag, session-stage). The client badge family
+   is heterogeneous — radii 3px→8px→10px, content/structural/11px-mono fonts,
+   and two text-only members (loop-stage, session-stage with no chrome) — so
+   .badge is INTENTIONALLY CHROMELESS in this phase: any shared chrome here
+   would leak onto the text-only members and onto chrome badges for properties
+   their hook rule doesn't re-set, regressing the rendering. Real style
+   consolidation (collapsing hook rules into .badge + deltas) is the deferred,
+   non-byte-careful Phase-B follow-on. Keep this rule inert. */
+.badge {}
+
+/*
+   Empty State (LIN-466, Phase A.6)
+   The canonical "nothing here yet" placeholder. The per-page empty states
+   genuinely diverge (roadmap structural font, swipe italic, distinct
+   paddings/alignments, and the newer page-local variants) — only the dim
+   foreground is universal, so the canonical class carries just that shared
+   subset and composes with the RETAINED per-page variant class for
+   byte-identical rendering. Convergence onto one canonical look is still open.
+*/
+.emptyState {
+  color: var(--muted);
+}
+
+/*
+   Plain page (LIN-3950): the one layout the Plain pages share, built by lib/components/plain-page.js.
+   Its sections take the canonical .section and .section-header (LIN-461); the title, the heading
+   step and the prose are the Plain page's own. Every selector is namespaced so a git grep stays
+   meaningful. Styled to match the landing and projects page aesthetic.
+*/
+.plain-page {
+  line-height: 1.6;
+}
+
+/* LIN-3956: the Plain column is the 40em measure. It caps the rows card too (about 1088px at 1280 otherwise).
+   LIN-4567: it sits at the public frame's left edge under the page's h1 (it was centred under a centred brand h1).
+   /styleguide never gets this class. */
+.plain-page.plain-column {
+  max-width: 40em;
+}
+
+/* LIN-3958: the heading steps up from the 1em prose (1.25em, so 20px over 16px), at weight 600 in --fg.
+   Scoped to .plain-page: the shared .section .section-header rule above it stays byte-identical. Direct
+   children only: a section nested in another (the /styleguide "Section component" specimens) is a component
+   and keeps the canonical heading. */
+.plain-page > .section > .section-header {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.plain-page .section p:not([class]) {
+  margin-bottom: var(--space-2h);
+}
+
+/* LIN-3958: one voice on a Plain page. Unclassed prose is the sans face in --fg-dim: paragraphs, the items
+   of unclassed lists, and the terms of unclassed definition lists. Classed prose keeps its own look, since
+   a /styleguide builder sample (a font specimen, an empty state, a Settings nav item) is a component, not
+   Plain prose; the styleguide's own prose classes are set in styleguide.css. Inline code keeps the
+   browser's monospace, since its UA rule sets the face on the element itself. */
+.plain-page .section p:not([class]),
+.plain-page .section :is(ul, ol):not([class]) > li,
+.plain-page .section dl:not([class]) > :is(dd, dt) {
+  color: var(--muted);
+  font-family: var(--font-content);
+}
+
+/* LIN-3958: a readable measure for running text. 40em (about 65 characters) rather than 70ch, because
+   Inter's "0" is about 0.6em wide, so 70ch comes to about 42em. Rows, fields and forms are not capped,
+   nor are classed paragraphs, lists or definition lists (settings-nav-list is a layout list). */
+.plain-page .section p:not([class]),
+.plain-page .section :is(ul, ol, dl):not([class]) {
+  max-width: 40em;
+}
+
+.plain-page .section a:not([class]) {
+  color: var(--brand-dim);
+}
+
+/* LIN-3958 (decision 2, the second phone root): at 400px the body drops to 13px (the small-phone rule
+   above), so the Plain page takes 1rem, the root Settings uses (.settings-shell, settings.css). rem does
+   not compound, so a /styleguide sample that is both .plain-page and .settings-shell is 1rem, not squared. */
+@media (max-width: 400px) {
+  .plain-page {
+    font-size: 1rem;
+  }
+}
+
+/* =========================================================================
+   The one loading spinner (the prompt section and the Context section draw it) and the prompt section's error line.
+   LIN-4537 renamed them from the retired recap widget's `.recap-spinner`/`.recap-error`, and folded the Context
+   section's identical `.context-spinner` into the same rule.
+   ========================================================================= */
+.prompt-error {
+  color: var(--red);
+  font-style: normal;
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid var(--muted);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spinner-spin 0.9s linear infinite;
+}
+
+@keyframes spinner-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* =========================================================================
+   Context Section (LIN-572)
+   Relationship diagram: blocker chains, parent/child, related. Custom
+   box-drawing layout (not Mermaid) to match the CLI aesthetic. Shared by the
+   main project page and the swipe view.
+   ========================================================================= */
+.context-section {
+  font-family: var(--font-content);
+  color: var(--text);
+  font-size: var(--font-size-base);
+}
+
+.context-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75ch;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.context-status-label {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.context-hint {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.context-refresh {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  padding: 0.15rem 0.6rem;
+  background: transparent;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.context-refresh:hover { border-color: var(--text); background: var(--card-h); }
+
+.context-placeholder {
+  color: var(--muted);
+  font-style: italic;
+  padding: 0.35rem 0;
+}
+
+.context-error { color: var(--red); font-style: normal; }
+
+.context-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5ch;
+  font-style: normal;
+}
+
+/* Flow row: blockers → root → blocked. Wraps to stacked lanes on narrow screens. */
+.context-flow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.context-lane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.context-lane-label {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.context-lane-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.context-flow-arrow {
+  align-self: center;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0 0.25ch;
+}
+
+/* A task node. Anchors so they're focusable + degrade to a real link. */
+a.context-node { text-decoration: none; }
+
+.context-node {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.55rem;
+  background: var(--inset);
+  color: var(--text);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+a.context-node:hover { border-color: var(--text); background: var(--bg); }
+
+.context-node-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6ch;
+}
+
+.context-node-id {
+  font-family: var(--font-structural);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.context-node-title {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  margin-top: 0.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 28ch;
+}
+
+.context-node--root {
+  border-color: var(--text);
+  border-width: 2px;
+  background: var(--bg);
+}
+
+.context-node--start {
+  border-color: var(--green);
+}
+
+.context-node-tag {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--green);
+  border: 1px solid var(--green);
+  border-radius: var(--radius-sm);
+  padding: 0 0.4ch;
+}
+
+/* Session-context provenance tags (LIN-593): seed / descended / spun-off. */
+.context-node-tag--seed { color: var(--green); border-color: var(--green); }
+.context-node-tag--descended { color: var(--muted); border-color: var(--muted); }
+.context-node-tag--spun-off { color: var(--yellow); border-color: var(--yellow); }
+
+/* Session view: a stack of touched-task blocks, each its own bordered panel. */
+.context-session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.context-session-task {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+}
+
+.context-truncated {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-style: italic;
+  margin-top: var(--space-1);
+}
+
+/* Hierarchy + related bands below the flow. */
+.context-hierarchy,
+.context-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.context-rel-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.context-rel-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.context-sep { color: var(--muted); padding: 0 0.25ch; }
+
+@media (max-width: 600px) {
+  .context-flow { flex-direction: column; align-items: stretch; }
+  .context-flow-arrow { transform: rotate(90deg); align-self: flex-start; }
+  .context-node-title { max-width: 100%; white-space: normal; }
+}
+
+/* ==========================================================================
+   Dispatched Sessions section (LIN-522) — shared RunsSection module (public/runs.js).
+   Swipe's on-card sessions list reads these same rules: swipe.css no longer
+   repeats them (LIN-4015), so the tree view and Swipe read identically.
+   ========================================================================== */
+.sessions-section {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+.sessions-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--faint);
+}
+
+.sessions-status-label {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.sessions-count-meta {
+  color: var(--muted);
+}
+
+.sessions-refresh {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0;
+}
+
+.sessions-refresh:hover {
+  color: var(--text);
+}
+
+.sessions-empty {
+  color: var(--muted);
+  padding: var(--space-2) 0;
+}
+
+.sessions-error {
+  color: var(--red);
+}
+
+.session-entry {
+  border-bottom: 1px solid var(--faint);
+  padding: var(--space-2) 0;
+}
+
+.session-entry:last-child {
+  border-bottom: none;
+}
+
+.session-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.session-state {
+  flex-shrink: 0;
+}
+
+.session-state.state-queued { color: var(--muted); }
+.session-state.state-running { color: var(--green); }
+.session-state.state-waiting { color: var(--yellow); }
+.session-state.state-complete { color: var(--green); }
+.session-state.state-error { color: var(--red); }
+
+.session-stage {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.session-prompt-name {
+  color: var(--muted);
+}
+
+.session-iteration {
+  color: var(--muted);
+}
+
+.session-time {
+  color: var(--muted);
+  margin-left: auto;
+}
+
+/* LIN-4024: a session's run link, one quiet text link after its time (not a fold toggle, not a button). */
+.session-run-link {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.session-summary {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--text);
+  padding: 0.3rem 0 0 1.25rem;
+  line-height: 1.4;
+}
+
+.session-feedback {
+  padding: var(--space-1) 0 0 1.25rem;
+}
+
+.session-feedback-entry {
+  color: var(--muted);
+  padding: 0.1rem 0;
+}
+
+.session-feedback-time {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* LIN-4560: a child agent's lines in the Runs fold, one collapsed group per child (public/runs.js). Tokens only;
+   a long unbroken agent name or line wraps rather than widening the fold. */
+.session-feedback-agent {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-left: 2px solid var(--line);
+  padding-left: var(--space-2);
+  margin: 0.1rem 0;
+}
+.session-feedback-agent-summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+/* LIN-3098 S4/S4b: "run on my machine ›" wherever a task opens (tree detail,
+   Swipe card, Swim popover), and the same link inside the Swipe dispatch/proxy
+   set-up notices. Shared here so every page that opens a task has it. */
+.opened-task-runner-link,
+.opened-task-setup-runner-link {
+  font-family: var(--font-content);
+  color: var(--brand-dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.opened-task-runner-link {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: var(--font-size-sm);
+  /* LIN-4698: its words name both ways of taking work, too long to keep on one line on a phone. */
+  white-space: normal;
+}
+
+/* LIN-3968: Home's runner line is one run of prose and link, so it is a block, not the flex detail line (flex
+   collapsed the space before the link). The link takes the sentence's size here; Swipe's card does the same
+   in swipe.css. */
+.opened-task-runner-line {
+  margin-top: var(--space-1);
+}
+
+.opened-task-runner-line .opened-task-runner-link {
+  margin-top: 0;
+  font-size: inherit;
+}
+
+/* LIN-3968: on Home, Rewrite is the same button as Download beside it. swipe.css keeps its own 10px look for
+   the Swipe card, so this rule is scoped to the opened task. */
+.opened-task .btn.opened-task-regenerate {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+.opened-task-runner-link:hover,
+.opened-task-setup-runner-link:hover {
+  text-decoration: underline;
+}
+
+/* LIN-3977: the activity chips, shared by Observation and Live Console. They moved
+   here from observation.css so Live Console no longer borrows that sheet.
+   tests/unit/shared-chip-css.test.js pins this placement. */
+.obs-act-chip {
+  font-family: var(--font-structural);
+  font-size: 0.72rem;
+  color: var(--muted);
+  background: var(--inset);
+  border-radius: var(--radius-sm);
+  padding: 0.02rem 0.35rem;
+}
+.obs-act-idle { background: transparent; padding-left: 0; padding-right: 0; color: var(--muted); }
+
+/* LIN-3983: the shared tab strip (lib/components/tabs.js). One line, no wrap,
+   so a label that does not fit scrolls the strip instead of breaking a word
+   onto two lines on a 390px phone. Observation is the first consumer; the
+   task-edit tabs (.task-edit-tab) keep their own rules until they move here. */
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs__tab {
+  appearance: none;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px; /* overlap the strip's border so the active underline sits on it */
+  padding: 0.4rem 0.7rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabs__tab:hover { color: var(--text); }
+.tabs__tab.is-active {
+  color: var(--text);
+  border-bottom-color: var(--brand);
+}
+.tabs__tab:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* LIN-4114: Home's "Waiting on you" desk section. Each card is the shared question record card (lib/question-record-card.js),
+   which draws its own task line (LIN-4549). */
+/* LIN-4562: the questions count links here (#waiting-on-you), so it lands below the sticky header, not under it. */
+.waiting-section { margin: 0 0 1rem; scroll-margin-top: var(--nav-sticky-h); }
+/* LIN-4709: the header is a button (finding-984125ef) drawn like the other desk headers: no button chrome, the page's own type.
+   Its tone says the state: orange (the Waiting/Running amber, --amber-dim, set above) while a question waits, black (--text) when nothing does.
+   Its chevron follows aria-expanded; the server draws both (lib/waiting-section.js). */
+.waiting-header {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  /* The shape rule above sets the weight and face; the button takes only the page's size and leading. */
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.waiting-section[data-state="clear"] .waiting-header { color: var(--text); }
+.waiting-header[aria-expanded="true"] .waiting-header-arrow--closed,
+.waiting-header[aria-expanded="false"] .waiting-header-arrow--open { display: none; }
+.waiting-header:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
+.waiting-question { margin: 0.5rem 0; }
+.waiting-empty { margin: 0 0 var(--space-2); color: var(--muted); }
+/* A screen-reader-only live region (LIN-4114): the desk says the outcome of an answer without a visible line. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) { .nav-label { font-size: 0.8em; } .toggle { font-size: 1rem; } }
+
+/* ── The question card (LIN-3252 S2; moved here from session.css, LIN-4549) ────
+   Every page that draws the card loads this sheet (Home, the rulings tab, the task page, the run page,
+   Flight Companion: tests/unit/lin-4549-question-card-sheets.test.js). It sits after the .btn and
+   .action-btn rules, so a tie at equal specificity goes to the card, as it did from the later sheet.
+   First the run page's ONE answer surface, replacing the LIN-1005 waiting banner and
+   the decision half of the per-run reply box. Amber running-family accent (no
+   new status colour); pinned above the steps, whether or not the session is
+   waiting. The dismiss control sits in `.sess-qcard-actions` (`.sess-qcard-dismiss`). */
+.sess-qcards {
+  margin: 0 0 1.25rem;
+  display: grid;
+  gap: var(--space-2h);
+}
+.sess-qcard {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--amber);
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--amber) 10%, var(--card));
+  display: grid;
+  gap: 0.6rem;
+}
+/* LIN-4549 (LIN-4162): the card's own task line: the identifier in mono (a machine fact), the title in the page face. */
+.sess-qcard-task {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sess-qcard-task-id { font-family: var(--font-structural); color: var(--text); }
+.sess-qcard-task-title { color: var(--text); }
+.sess-qcard-question {
+  margin: 0;
+  font-family: var(--font-content);
+  font-weight: 600;
+  font-size: var(--font-size-base);
+  color: var(--text);
+  /* LIN-4551: the one-line question (`short`) leads; the whole ask sits in the fold below. An unbroken token (a URL) still
+     wraps inside the card, as the case chunks do (LIN-2184). */
+  overflow-wrap: anywhere;
+}
+/* LIN-4551: the full ask behind a closed fold, kept as the agent wrote it (paragraphs, breaks, lists: lib/question-record-card.js
+   formatQuestionAsk). Quiet until opened; opened, it reads as prose and wraps inside the card at 390px. */
+.sess-qcard-ask { min-width: 0; }
+.sess-qcard-ask-summary {
+  cursor: pointer;
+  width: fit-content;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+.sess-qcard-ask-summary:hover { color: var(--text); }
+.sess-qcard-ask-body {
+  margin-top: var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.sess-qcard-ask-body p,
+.sess-qcard-ask-body ul,
+.sess-qcard-ask-body ol { margin: 0 0 0.6em; }
+.sess-qcard-ask-body > :last-child { margin-bottom: 0; }
+.sess-qcard-ask-body ul,
+.sess-qcard-ask-body ol { padding-left: 1.25rem; }
+.sess-qcard-ask-body li + li { margin-top: 0.25em; }
+.sess-qcard-why-summary {
+  cursor: pointer;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+.sess-qcard-case {
+  margin-top: 0.4rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.sess-qcard-case-chunk {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sess-qcard-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+/* LIN-4114: the options are the shared .btn buttons (lib/question-card.js); the radio rules are gone. */
+.sess-qcard-option { min-height: 32px; }
+/* LIN-4551: a question record's options are readable rows: one per line, full width, left-aligned, all one style. The
+   recommended one comes first with its label above its words; the chosen one carries the pressed look, which moves with the
+   choice (aria-pressed, public/question-records.js pickOption). The reply card (lib/question-card.js) keeps its chip row. */
+.sess-qrecord .sess-qcard-options {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+.sess-qrecord .sess-qcard-option {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-base);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sess-qrecord .sess-qcard-option[aria-pressed="true"],
+.sess-qrecord .sess-qcard-option[aria-pressed="true"]:hover {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 14%, var(--card));
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+.sess-qcard-option-tag {
+  order: -1;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--brand);
+}
+.sess-qcard-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  padding: 0.4rem 0.5rem;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+.sess-qcard-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* A quiet text button — the card's deliberate "no" is secondary to Answer. */
+.sess-qcard-dismiss {
+  background: none;
+  border: none;
+  padding: 0.15rem 0.25rem;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.sess-qcard-dismiss:hover:not(:disabled) { color: var(--text); }
+.sess-qcard-dismiss:disabled { opacity: 0.5; cursor: default; }
+.sess-qcard-readonly {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--muted);
+}
+.sess-qcard-if-unanswered {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+/* LIN-2948 R1: the reply card verb's dark-theme legibility (its proposal twin stays in session.css). A question record's Answer
+   is the primary .btn (LIN-4551), so this reads only the reply card's .action-btn. */
+.action-btn.sess-qcard-answer {
+  color: var(--green-dim);
+  background: var(--card);
+}
+/* LIN-1024: the card on a small screen. */
+@media (max-width: 480px) {
+  .sess-qcard { padding: 0.75rem 0.85rem; }
+  .sess-qcard-case-chunk { line-height: 1.5; }
+}
+
+/* =============================================================================
+   Session-changing controls (LIN-4682)
+   =============================================================================
+   Signing out and starting a sign-in are POST forms (lib/components/post-only.js), drawn where a link was. The form
+   takes no box of its own, so its button sits in the parent's layout as the link did, and the button drops the UA
+   chrome so the link's classes (.login-button, .error-home-link, .frame-public__action, .settings-action, .btn …)
+   style it alone. */
+.post-only-form {
+  display: contents;
+}
+
+.post-only-button {
+  margin: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+/* Zero added specificity: a class the button carries always wins over this reset. */
+.post-only-button:where(:not(.login-button):not(.btn)) {
+  padding: 0;
+  background: none;
+  border: 0;
+}

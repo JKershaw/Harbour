@@ -1,0 +1,545 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Dedicated per-session page (LIN-1003, Phase 1 of LIN-950; LIN-1133 per-run expansion).
+ *
+ * A server-rendered snapshot enhanced with client-side JS (common.js, marked.min.js,
+ * purify.min.js, session.js) for per-run expandable transcripts, inline reply boxes,
+ * and markdown rendering.
+ * Machine facts (ids, timestamps, chips, transcript body) take the structural mono face;
+ * human structure (headings, labels) takes the content sans face. */
+
+.sess-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+  /* Belt-and-suspenders guard: long machine facts (UUIDs, transcript URLs) wrap
+     at their source below, but this keeps a stray long token from ever forcing
+     sideways page scroll on a 360px viewport (LIN-1024). */
+  overflow-x: hidden;
+}
+
+/* Page header (LIN-1225): left-aligned (override the global centered `header`)
+   with a hairline rule, so the session page leads with the same intentional
+   header rhythm as the Observation feed and Roadmap rather than a lonely
+   centered title. */
+.sess-header {
+  text-align: left;
+  padding: 0 0 0.7rem;
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.sess-header h1 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-family: var(--font-content);
+  overflow-wrap: anywhere;
+}
+
+.sess-section { margin-bottom: var(--space-5); }
+.sess-muted { color: var(--muted); font-family: var(--font-content); }
+
+/* Section heading rhythm (LIN-1225) — the S4 (LIN-1222) idiom: a brand-accent
+   tick on the left plus a hairline divider beneath, so the long scrolling page
+   reads as a sequence of intentional sections. `.sess-section` wraps the shared
+   `renderSection` `h2.section-header`. */
+.sess-section > .section-header {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  margin: 0 0 var(--space-3) 0;
+  padding: 0 0 0.4rem 0.7rem;
+  border-left: 3px solid var(--brand);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ── Overview ─────────────────────────────────────────────────────────────── */
+/* A quiet "spec sheet" panel (LIN-1225): the flat key/value list gains a subtle
+   inset container with hairline-separated rows so the run summary reads as a
+   deliberate block rather than floating text. */
+.sess-kv-grid {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--inset);
+}
+.sess-kv {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--space-2h);
+  padding: 0.4rem 0.8rem;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+}
+.sess-kv:first-child { border-top: none; }
+.sess-k {
+  color: var(--muted);
+  font-family: var(--font-content);
+}
+/* Grid cell holding a machine fact (e.g. the 36-char session-id UUID): min-width
+   0 + break so it never overruns the row on a narrow screen. Timestamps and the
+   runtime read as figures → tabular numerals. */
+.sess-v {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+/* LIN-1801: the anchor task's human-readable title, shown beside the bare
+   seed identifier — sans face (human label) vs. the row's mono default. */
+.sess-seed-title {
+  grid-column: 2;
+  font-family: var(--font-content);
+  color: var(--muted);
+}
+
+.sess-tasks-block { margin-top: var(--space-3); }
+.sess-tasks-label {
+  display: block;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+.sess-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.sess-task {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--inset);
+}
+
+/* ── Runs ─────────────────────────────────────────────────────────────────── */
+.sess-runs { list-style: none; margin: 0; padding: 0; }
+/* Each run card carries a status-coloured left accent (LIN-1225) so the runs
+   list speaks the Observation feed's green/amber/red status language at a
+   glance; the accent hue is driven by `data-status` from the run's terminal
+   state. */
+.sess-run {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.6rem;
+  background: var(--card-h);
+  transition: border-color var(--motion-fast) ease;
+  /* LIN-1163: the whole card is now the toggle target (session.js), not just
+     the head — this cue applies everywhere; interactive descendants (buttons,
+     links, the reply textarea) keep their own cursor. */
+  cursor: pointer;
+}
+.sess-run[data-status="done"] { border-left-color: var(--green); }
+.sess-run[data-status="running"] { border-left-color: var(--amber); }
+.sess-run[data-status="error"] { border-left-color: var(--red); }
+.sess-run[data-status="queued"] { border-left-color: var(--slate); }
+.sess-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+.sess-run-iter { color: var(--muted); }
+.sess-run-ident { color: var(--text); font-weight: 600; }
+.sess-run-kind {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+/* ── Collapsed-run "waiting for input" flag (LIN-1163 item 5) ─────────────
+   Visible on the card face (inside the always-shown head) even while the run
+   body/transcript is collapsed, so a parked run can't hide. Amber running-
+   family — same vocabulary as the session-level waiting banner. */
+.sess-run-waiting-flag {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--amber-dim);
+  white-space: nowrap;
+}
+/* ── Collapsed-run "waiting on …" flag (LIN-2244; words LIN-4558) ─────────
+   A THIRD state, distinct from both "working" and "waiting for input" above —
+   muted, not amber: nothing here needs a human's attention the way the
+   waiting flag does, it is purely informational (so an operator can spot a
+   stalled tail instead of it hiding behind a healthy-looking heartbeat). */
+.sess-run-parked-flag {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--slate-dim);
+  /* LIN-4558: the flag names what the run waits on (a child's title can be long), so it wraps inside the
+     card at 390px rather than widening it. */
+  overflow-wrap: anywhere;
+}
+/* LIN-4558: the in-page link to the child run a parked run waits on. */
+.sess-run-child {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-1); /* LIN-4664: the face's stacked lines (title, child link, times) each sit --space-1 below the last */
+}
+/* The per-run status is now a shared `.status-pill` (dot + AA-safe label); this
+   only positions it at the end of the head row. */
+.sess-run-status { margin-left: auto; }
+/* ── Expand/collapse toggle (LIN-1133) ────────────────────────────────── */
+.sess-run-head[role="button"] { cursor: pointer; user-select: none; }
+.sess-run-head[role="button"]:hover { color: var(--brand); }
+.sess-run-toggle-icon {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+.sess-run--expanded > .sess-run-head .sess-run-toggle-icon { transform: rotate(90deg); }
+/* The body container inside an expanded run card. Default hidden — toggled by JS. */
+.sess-run-body { display: none; }
+.sess-run--expanded > .sess-run-body { display: block; }
+.sess-run-title {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  margin: var(--space-1) 0 0;
+}
+/* LIN-4664: the times row sits --space-1 below the line above (the face's one stacked-line rhythm, as the title and
+   child link), and a wrapped row keeps that same gap between its lines, not the --space-2h it keeps between items on
+   one line (the 21ch elapsed slot wraps it at 390px). */
+.sess-run-times {
+  margin-top: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2h);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* LIN-3407: the live "in progress · 12m 30s" clock keeps a steady slot so the
+   cost chip beside it does not shift as the text changes length. */
+.sess-run-times [data-testid="session-run-elapsed"] {
+  display: inline-block;
+  min-width: 21ch;
+}
+
+.sess-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+/* Bordered rounded telemetry chips (LIN-1225) — the family's metric-chip idiom
+   (cf. `.obs-chip-metric`), replacing the filled inset fill for a lighter, more
+   deliberate read. */
+.sess-chip {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+}
+
+/* Credential state (LIN-1588) — the Overview line and its per-run chip.
+   `unknown` is the ORDINARY state (~99.86% of dispatches have no joinable
+   credential identity), so it stays muted and calm: this page is not
+   flag-gated, and an alarm on the common case would train people to ignore it.
+   Only `dead` is loud — it is the one state a human acts on. `ok` is a weak
+   verdict ("no death evidence in 15 min"), so it gets a quiet green, not a
+   badge of health. Semantic tokens only, dark-safe. */
+.sess-cred[data-state="unknown"] { color: var(--muted); }
+.sess-cred[data-state="ok"] { color: var(--green-dim); }
+.sess-cred[data-state="dead"] { color: var(--red-dim); font-weight: 600; }
+.sess-cred-token {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--slate-dim);
+}
+.sess-chip--cred[data-state="ok"] { color: var(--green-dim); border-color: var(--green-dim); }
+.sess-chip--cred[data-state="dead"] { color: var(--red-dim); border-color: var(--red-dim); }
+
+/* Worker-lane ticket walk (LIN-2242/LIN-2243) — an ordered list of the lane's
+   own [ticket] markers. `blocked`/`refused`/`dissolved` deliberately share the
+   loud `.status-pill--error` colour a `failed` run gets (see render-run.js
+   TICKET_PILL_STATE) — never a dimmer, easy-to-miss treatment. */
+.sess-ticket-walk {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.sess-ticket {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: var(--font-size-sm);
+}
+.sess-ticket-ident {
+  font-family: var(--font-structural);
+  font-weight: 600;
+  color: var(--text);
+}
+.sess-ticket-outcome {
+  font-family: var(--font-content);
+  color: var(--muted);
+}
+
+/* ── Lineage-continuous rendering (LIN-1478 S-C) ───────────────────────────
+   A multi-wake lineage folds visually into ONE continuous card — one outer
+   border/header region, unbroken transcript flow — while each constituent
+   `.sess-run` keeps its own status-coloured left accent and stays an
+   individually addressable segment (same testids/data-loop-id as an
+   unfolded run; only the outer chrome and inter-segment border change here).
+   A lineage of one renders with none of this (bare `.sess-run`), so
+   single-run sessions are visually unchanged. Semantic tokens only
+   (dark-safe, holds at narrow widths — no fixed widths introduced). */
+.sess-lineage {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.6rem;
+  background: var(--card-h);
+}
+.sess-lineage-runs { list-style: none; margin: 0; padding: 0; }
+.sess-lineage .sess-run {
+  border-top: none;
+  border-right: none;
+  border-bottom: none;
+  border-radius: 0;
+  /* LIN-4664: the same gutter a bare run keeps from its status accent, so the text never touches it. */
+  padding: 0.6rem 0 0.6rem var(--space-2h);
+  margin-bottom: 0;
+  background: transparent;
+}
+.sess-lineage .sess-run + .sess-run {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 0.6rem;
+}
+/* The lineage's one reply box (hoisted from the tail run's footer, LIN-1478 /
+   LIN-1252) — reuses `.sess-inline-reply`'s own top-border/spacing, just
+   anchored at the container's end instead of inside a `.sess-run-body`. */
+.sess-lineage > .sess-inline-reply { margin-left: 0; margin-right: 0; }
+
+/* ── Per-run transcript (LIN-1133; LIN-1309; LIN-4560) ────────────────────────
+   The transcript's look (the boxed thread, the message body, the link, a child
+   agent's thread and the waiting note) moved to public/chat.css (LIN-4560), so
+   the run page and Dispatch history draw it from one place. */
+
+.sess-notfound { font-family: var(--font-content); color: var(--muted); }
+
+/* ── Human follow-up reply box (LIN-1004, Phase 2) ────────────────────────────
+   The page's one interactive surface (rest is a LIN-1003 no-JS snapshot). A
+   textarea→POST that injects a plain human follow-up back into the session. */
+.sess-reply-feedback {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+.sess-reply-feedback.error { color: var(--red); }
+/* VISIBLE send button styling (LIN-1133) — matches the .action-btn.save pattern
+   from common-actions.css: green text + 12% green tint background, so it looks
+   like a button, not plain link text. */
+.sess-reply-send {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+}
+.sess-reply-send:hover {
+  background: color-mix(in srgb, var(--green) 22%, transparent);
+}
+.sess-reply-send:disabled { opacity: 0.5; cursor: default; }
+/* Save-only button (LIN-2154): same shape as .sess-reply-send, muted/slate
+   rather than green — a comment-only save is the lower-commitment action. */
+.sess-reply-save {
+  color: var(--slate);
+  background: color-mix(in srgb, var(--slate) 12%, transparent);
+}
+.sess-reply-save:hover {
+  background: color-mix(in srgb, var(--slate) 22%, transparent);
+}
+.sess-reply-save:disabled { opacity: 0.5; cursor: default; }
+.sess-reply-save[hidden] { display: none; }
+
+/* ── Per-run inline reply box (LIN-1133) ──────────────────────────────────
+   Scoped within each expanded run card. Textarea + send button + feedback span. */
+.sess-inline-reply {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.sess-inline-reply-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 3rem;
+  resize: vertical;
+  padding: 0.4rem 0.5rem;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.sess-inline-reply-input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+.sess-inline-reply-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.4rem;
+}
+
+/* ── Proposed-in-chat rows (LIN-3254) ─────────────────────────────────────────
+   Lives in the same actions region as the inline reply box; a pending row
+   carries Apply / Decline, a decided row a quiet one-line state. */
+.sess-proposals {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+.sess-proposals-title {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+.sess-proposal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.sess-proposal {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+.sess-proposal-prompt {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  word-break: break-word;
+}
+.sess-proposal-actions {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+.sess-proposal-state {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+.sess-proposal-error {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--amber);
+}
+
+/* ── Small-screen polish (LIN-1024) ───────────────────────────────────────────
+   Basic readability/spacing tightening for the reported surface (360px Android
+   Chrome): reclaim horizontal room, keep the question card, reply box, inline
+   reply, and expanded transcript comfortable to read and tap. */
+@media (max-width: 480px) {
+  .sess-page { padding: 0 0.75rem 2.5rem; }
+  .sess-kv { grid-template-columns: 6.5rem 1fr; gap: var(--space-2); }
+  .sess-inline-reply-input { min-height: 4rem; }
+}
+
+/* ── Run page header + steps (LIN-3250) ────────────────────────────────────────
+   The run's short mono id (the line under the frame's h1 since LIN-4564: the h1 is the run's title alone); an empty
+   paragraph slot reserved for S3; and one-line per-step summaries above the existing run rows. Dark-theme tokens only.
+   The id reads at the subtitle line's own size, not the sm token nested inside it (the em would compound). */
+.sess-run-id {
+  font-family: var(--font-structural);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* LIN-4564: in the frame (lib/components/frame.js), the run page's body takes the frame's one left edge (public/frame.css
+   .frame-main), not a centred column with a gutter of its own; it keeps its reading width. The way back and the h1 are
+   the frame's. */
+.frame-main > .sess-page {
+  margin: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.sess-paragraph-slot:empty { display: none; }
+/* LIN-3253 (S3): the stored paragraph S1 reserved the slot for. */
+.sess-paragraph {
+  font-family: var(--font-content);
+  line-height: 1.5;
+  color: var(--text);
+  margin: 0 0 var(--space-4);
+  max-width: 70ch;
+}
+.sess-paragraph-text { margin: 0; }
+.sess-step { margin-bottom: var(--space-4); }
+.sess-step-summary {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 0.35rem;
+}
+
+/* Feels alive: the running step's status dot pulses. That pulse is the ONE
+   global `.status-pill--running .status-pill__dot` rule in style.css, gated
+   there by prefers-reduced-motion — no page-local duplicate here. */
+.sess-run-cost { color: var(--muted); }
+
+/* ── LIN-2948 R1: dark-theme legibility for the run page's controls ───────────
+   S2's card verb and S4's proposal/chat controls were added with a bare
+   `.action-btn` (no `color`) or the browser-default link colour, so in dark
+   they measured ~1.2:1 against the page (review e3328d9b, R1). Each gets a
+   themed colour from the AA-safe `-dim` text companions (the raw hues are for
+   fills/dots only; see style.css), painted on the opaque `--card` surface so
+   the ratio holds against the amber-tinted card fill too. Light is not
+   regressed: the same `-dim` text clears AA there as well. The card verb's half
+   (`.sess-qcard-answer`) moved to style.css with the card (LIN-4549). */
+.sess-proposal-apply {
+  color: var(--green-dim);
+  background: var(--card);
+}
+.sess-proposal-decline {
+  color: var(--slate-dim);
+  background: var(--card);
+}
+.sess-run-chat {
+  color: var(--brand-dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+
+/* LIN-4717: a step's setup (lib/render-run.js renderStepSetup): machine, harness, launched with, ran on, ... */
+.sess-setup {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.1rem var(--space-3);
+  margin: 0 0 0.5rem;
+  font-size: var(--font-size-sm);
+}
+.sess-setup-row { display: contents; }
+.sess-setup dt { font-family: var(--font-content); color: var(--muted); }
+.sess-setup dd { margin: 0; font-family: var(--font-structural); color: var(--text); overflow-wrap: anywhere; }

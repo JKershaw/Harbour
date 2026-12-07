@@ -1,0 +1,274 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Public /kpis page (rebuilt in LIN-3703): three sections, one column.
+   Every colour is a theme token, so dark mode needs no rules of its own. */
+
+/* LIN-4567: the page sits in the public frame, which owns the left edge, the h1 ("Harbour in numbers") and the story
+   (its subtitle); the column keeps its measure under it. */
+.kpis-content {
+  max-width: 900px;
+}
+
+.kpis-content h2 {
+  font-family: var(--font-structural);
+  font-size: 1.2rem;
+  margin-bottom: var(--space-1);
+}
+
+.kpi-subtitle {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-bottom: var(--space-4);
+}
+
+/* A story section: its heading, then its figures and charts in a column. */
+.kpi-section {
+  margin-bottom: var(--space-5);
+}
+
+.kpis-content h2.kpi-section-title {
+  font-size: 1.05rem;
+  padding-bottom: var(--space-1);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--faint);
+}
+
+/* The headline ratio. Chrome comes from `.card`; only its type scale is here. */
+.kpi-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: var(--space-3);
+}
+
+.kpi-headline-value {
+  font-family: var(--font-structural);
+  font-size: 2.6rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+a.kpi-headline-value:hover {
+  text-decoration: underline;
+}
+
+.kpi-headline-label {
+  font-family: var(--font-content);
+  font-size: 0.95rem;
+}
+
+.kpi-headline-slices,
+.kpi-headline-coverage {
+  font-family: var(--font-structural);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* The headline link's target: keep its heading off the viewport edge. */
+#kpi-outcome-evidence {
+  scroll-margin-top: var(--space-3);
+}
+
+/* Stat cards: two columns on a phone, as many as fit on a desktop. */
+.kpi-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+@media (min-width: 641px) {
+  .kpi-cards {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--space-2h);
+  }
+}
+
+.kpi-card {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.kpi-card-value {
+  font-family: var(--font-structural);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.kpi-card-label,
+.kpi-card-basis {
+  font-family: var(--font-content);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* A count the floor hides reads as text, in the same place the number would. */
+[data-hidden] {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Chart boxes */
+.kpi-chart-box {
+  margin-bottom: var(--space-3);
+}
+
+.kpi-chart-box h3 {
+  font-family: var(--font-structural);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.kpi-chart-caption {
+  font-weight: 400;
+  font-size: 0.75rem;
+}
+
+.kpi-chart-canvas {
+  position: relative;
+  height: 200px;
+}
+
+@media (min-width: 641px) {
+  .kpi-chart-canvas {
+    height: 240px;
+  }
+}
+
+/* The note that replaces a canvas with nothing to draw. */
+.kpi-chart-canvas + .kpi-chart-empty,
+.kpi-chart-canvas .kpi-chart-empty {
+  height: 100%;
+}
+
+.kpi-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-family: var(--font-structural);
+  font-size: 0.85rem;
+}
+
+/* Text rows under a chart (no signal, hidden counts): left-aligned lines. */
+p.kpi-chart-empty {
+  justify-content: flex-start;
+  margin: var(--space-1) 0 0;
+}
+
+.kpi-mode {
+  font-family: var(--font-structural);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.kpi-mode-rungs {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  line-height: 1.6;
+}
+
+.kpi-privacy {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* Sparkline under a stat card's figure (LIN-3710): inline SVG, tokens only. */
+.kpi-card-spark {
+  display: block;
+  margin-top: var(--space-1);
+  line-height: 0;
+}
+
+.kpi-card-spark svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* "Show the numbers" under a chart: notes, then the table in a wrapper that
+   scrolls on its own so the page never does. */
+.kpi-numbers {
+  margin-top: var(--space-2);
+  font-family: var(--font-structural);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.kpi-numbers summary {
+  cursor: pointer;
+}
+
+.kpi-numbers-note {
+  margin: var(--space-1) 0 0;
+  line-height: 1.5;
+}
+
+.kpi-cost-shares {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+
+.kpi-numbers-wrap {
+  overflow-x: auto;
+  margin-top: var(--space-2);
+}
+
+.kpi-numbers-wrap table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.kpi-numbers-wrap th,
+.kpi-numbers-wrap td {
+  padding: 0.15rem var(--space-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.kpi-numbers-wrap th:first-child,
+.kpi-numbers-wrap td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+.kpi-numbers-wrap th {
+  font-weight: 600;
+}
+
+/* LIN-3732: the running-total note is hidden until the total view shows it; the
+   flex above would otherwise beat the [hidden] attribute. */
+.kpi-chart-empty[hidden] { display: none; }
+
+/* The rate/total toggle on the tasks-finished chart. */
+.rate-total-toggle {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+.rate-total-toggle button {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rate-total-toggle button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}

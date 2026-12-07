@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Shared Action Button & Token Styles
+ *
+ * Reusable components shared across pages: dispatch, proxy, settings, audit.
+ * Provides the token label input's placeholder and the ownerless-token flag
+ * (LIN-4699 retired the Proxy page's mint form, and the token modal that only it opened).
+ */
+
+/* Action buttons (.action-btn and its tones) live in style.css with the Button (LIN-3889, decision 6). */
+
+/* =============================================================================
+   Token label input (the text control; LIN-4699 retired the Proxy page's mint form)
+   ============================================================================= */
+/* `.token-label-input` body and focus: style.css (LIN-3889). */
+
+.token-label-input::placeholder {
+  color: var(--muted);
+}
+
+/* LIN-1448: an ownerless (pre-LIN-1397) token is a live fault, not a neutral
+   fact — anything it mints is dead on arrival at every workspace verb.
+   --amber-dim, not --amber, because this is TEXT: the raw hue fails AA on the
+   light surface, and the -dim companion is themed for light and dark alike.
+   LIN-1586 hoisted this from dispatch.css. The token list it was written for has no emitter
+   any more (LIN-3889 deleted that list's rules here); this rule still styles the live
+   proxy-health row. Both pages load this stylesheet. */
+.token-ownerless {
+  color: var(--amber-dim);
+}
+
+/* =============================================================================
+   Toast Notifications
+   ============================================================================= */
+.toast-container {
+  position: fixed;
+  bottom: var(--space-3);
+  right: var(--space-3);
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(380px, 90vw);
+  pointer-events: none; /* let clicks pass through gaps; toasts re-enable below */
+}
+
+.toast {
+  pointer-events: auto;
+  padding: 0.6rem 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--faint);
+  border-left: 3px solid var(--muted);
+  border-radius: 4px;
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast-error {
+  border-left-color: var(--red);
+}
+
+.toast-info {
+  border-left-color: var(--brand-dim);
+}
+
+/* =============================================================================
+   Token Responsive
+   ============================================================================= */
+@media (max-width: 640px) {
+  .token-label-input {
+    min-width: 100%;
+  }
+}
+
+/* The task form select: one body for task-create and task-edit (LIN-4015). */
+select.task-create-input,
+select.task-edit-input {
+  cursor: pointer;
+  padding-right: var(--space-5);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 1.05rem) 50%, calc(100% - 0.7rem) 50%;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+/* The task form action row: one body for task-create and task-edit (LIN-4015). */
+.task-create-actions,
+.task-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+/* The task form cancel link: one body for task-create and task-edit (LIN-4015). */
+.task-create-cancel,
+.task-edit-cancel {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+/* The task form label: one body for task-create and task-edit (LIN-4015). */
+.task-create-label,
+.task-edit-label {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+/* The task form submit: one body for task-create and task-edit (LIN-4015). */
+.task-create-submit,
+.task-edit-submit {
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* The actions row of the flight-companion page (LIN-4015). */
+.flight-companion-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2h);
+  margin-bottom: var(--space-2h);
+}
+
+/* The prompt line of the flight-companion page (LIN-4015). */
+.flight-companion-prompt {
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  /* The frame the observation card body uses (LIN-3983 PR 2), now owned here. */
+  padding: 0.5rem 0.8rem 0.65rem;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.84rem;
+}
+
+/* The warning line of collective and task chat: one body (LIN-4015). */
+.collective-warning,
+.task-chat-warning {
+  color: var(--accent);
+  font-size: var(--font-size-sm);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+/* The conversation head of collective and task chat: one body (LIN-4015). */
+.collective-transcript-head,
+.task-chat-convo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}

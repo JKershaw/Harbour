@@ -1,0 +1,489 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Dispatch Page Styles
+ *
+ * Styles for the standalone /dispatch page.
+ * Uses the same tree/node visual language as the dashboard (from style.css).
+ */
+
+/* Section styling is canonical now (.section / .section--boxed / .section-header
+   in style.css, LIN-461). `.dispatch-section` survives only as a styling hook;
+   dispatch.js reaches the send panel via [data-send-panel] (LIN-3889). Key/value
+   tree rows are `.field` (style.css), so this file no longer restates that row. */
+
+/* =============================================================================
+   Dispatch Nodes (tree items)
+   ============================================================================= */
+/* LIN-3889: `.dispatch-section .line` (a byte copy of `.field`) and `.dispatch-prompt-line`
+   (`align-items: flex-start`) are gone. The copy's 0,2,0 specificity hid the variant, so it
+   never applied; with the copy removed it would, so the dead declaration goes with it (0 px). */
+
+.dispatch-prompt-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The dim-label + value row converged onto the canonical `.field` component
+   (style.css, LIN-463): `.dispatch-label`/`.dispatch-value` were byte-identical
+   to `.field-label`/`.field-value` and have been retired. */
+
+.dispatch-form {
+  display: inline;
+  margin: 0;
+}
+
+/* Action buttons: see style.css (.btn--quiet and its tones, with the .action-btn aliases) */
+
+/* =============================================================================
+   Dispatch Prompt
+   ============================================================================= */
+.dispatch-prompt-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  padding: var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+  min-height: 3em;
+}
+
+.dispatch-prompt-input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+/* LIN-3889: the `gap` that was here (var(--space-2)) never applied: `.dispatch-section .line`
+   (0,2,0) set the row gap. With that copy gone it would flip, so it is dropped (0 px). */
+.dispatch-prompt-actions {
+  flex-wrap: wrap;
+}
+
+/* LIN-564: free-text Autopilot goal, sits beside the "load Autopilot" button.
+   Compact, terminal-flavoured input look.
+   LIN-603: a <textarea> (not <input>) so multi-line paragraph goals can be
+   entered — the kickoff/transport already carry newlines end-to-end. */
+.dispatch-autopilot-goal {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  padding: var(--space-1) 0.4rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 12rem;
+  flex: 1 1 12rem;
+  max-width: 22rem;
+  resize: vertical;
+}
+
+.dispatch-autopilot-goal:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+/* Disclosure trigger reuses the .btn--quiet.btn--green look */
+.dispatch-toggle {
+  user-select: none;
+}
+
+/* Options panel: inline expand below the trigger, matching the tree aesthetic.
+   Show/hide is driven by the global .hidden class (display: none !important). */
+.dispatch-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-basis: 100%;
+  padding: 0.4rem 0 0.1rem;
+}
+
+.dispatch-prompt-feedback {
+  font-size: var(--font-size-sm);
+  color: var(--green);
+}
+
+.dispatch-prompt-feedback.error {
+  color: var(--red);
+}
+
+.dispatch-recents-container .queue-recents-label,
+.dispatch-favorites-container .queue-recents-label {
+  font-size: 0.8em;
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+
+.dispatch-recents-container .queue-recents-list,
+.dispatch-favorites-container .queue-recents-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.dispatch-recents-container .queue-recent-item,
+.dispatch-favorites-container .queue-favorite-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  background: none;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem var(--space-2);
+  font-family: var(--font-content);
+  font-size: 0.75em;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.dispatch-recents-container .queue-recent-item:hover,
+.dispatch-favorites-container .queue-favorite-item:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.queue-recent-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* LIN-1011: ⭐ favourite toggle on recent items + ✕ un-star on favourites.
+   Small inline glyph controls in the ✓/◐/○ indicator vocabulary; a filled
+   ★ = favourited, outline ☆ = not. Reset button chrome so they read as glyphs. */
+.queue-recent-star,
+.queue-favorite-remove {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-base);
+  line-height: 1;
+  color: var(--muted);
+}
+
+.queue-recent-star.is-favorite {
+  color: var(--amber-dim);
+}
+
+.queue-recent-star:hover,
+.queue-favorite-remove:hover {
+  color: var(--blue);
+}
+
+/* Slash command highlighting */
+.slash-command {
+  font-family: var(--font-structural);
+  color: var(--blue);
+  font-weight: 500;
+}
+
+/* =============================================================================
+   Queue List
+   ============================================================================= */
+.queue-list {
+  margin-top: var(--space-2);
+}
+
+.queue-list-loading,
+.queue-list-empty {
+  color: var(--muted);
+  font-size: 0.9em;
+  padding: var(--space-1) 0;
+}
+
+/* =============================================================================
+   Themed surfaces (LIN-853)
+   Queue entries render on the shared Card primitive (.card). (Its token rows moved
+   to Settings › Taking work in LIN-4698.)
+   .queue-item rides alongside as a JS + E2E hook; its base list rule lives in
+   shared CSS (style.css / common-actions.css) used by the settings/proxy
+   pages, so we don't touch those — instead we re-assert the card chrome here
+   (dispatch.css loads last) so shared-rule load order can't defeat it, and route
+   factual meta to the mono --font-structural token.
+   LIN-3889: the `.token-list` (.token-item.card, .token-meta) rules were dead (no
+   renderer emits `token-list`, `token-item` or `token-meta`) and are deleted.
+   ============================================================================= */
+.queue-list .queue-item.card {
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-3);
+}
+
+.queue-list .queue-item.card:last-child {
+  margin-bottom: 0;
+}
+
+/* Facts (identifiers, targets, dates) stay mono; human titles/labels stay sans. */
+.queue-list .queue-item-meta {
+  font-family: var(--font-structural);
+}
+
+/* =============================================================================
+   Integration Guide
+   ============================================================================= */
+.guide-summary {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--muted);
+  margin: 0 0 var(--space-2h) 0;
+}
+
+.guide-step {
+  color: var(--muted);
+  min-width: 2ch;
+}
+
+.guide-code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--card-h);
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--faint);
+}
+
+.guide-desc {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.guide-link-line {
+  margin: var(--space-2h) 0 0 0;
+}
+
+.guide-link {
+  color: var(--blue);
+  text-decoration: none;
+  font-family: var(--font-content);
+  font-size: 0.9em;
+}
+
+.guide-link:hover {
+  text-decoration: underline;
+}
+
+/* =============================================================================
+   Dispatch History
+   ============================================================================= */
+.history-list {
+  margin-top: var(--space-2h);
+}
+
+.history-list-loading,
+.history-list-empty {
+  color: var(--muted);
+  font-size: 0.9em;
+  padding: var(--space-1) 0;
+}
+
+.history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2h);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--faint);
+  font-size: 0.9em;
+}
+
+.history-item:last-of-type {
+  border-bottom: none;
+}
+
+/* History status renders as the shared StatusPill (LIN-853); its color + glyph
+   come from .status-pill / .status-pill--<state> in style.css. The
+   .history-status / .status-<status> classes ride alongside as no-style E2E +
+   semantic hooks. */
+.history-status {
+  flex-shrink: 0;
+}
+
+.history-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-name {
+  font-family: var(--font-content);
+  color: var(--text);
+}
+
+.history-item.expandable {
+  cursor: pointer;
+}
+
+.history-item.expandable .history-name::before {
+  content: '\25b6 ';
+  font-size: 0.7em;
+  color: var(--muted);
+}
+
+.history-item.expandable.expanded .history-name::before {
+  content: '\25bc ';
+}
+
+.history-prompt {
+  display: none;
+  margin-top: 0.35rem;
+  padding: 0.4rem var(--space-2);
+  background: var(--inset);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.history-item.expanded .history-prompt {
+  display: block;
+}
+
+.history-issue {
+  color: var(--blue);
+  text-decoration: none;
+  margin-left: var(--space-2);
+}
+
+.history-issue:hover {
+  text-decoration: underline;
+}
+
+.history-meta {
+  font-size: 0.8em;
+  color: var(--muted);
+  margin-top: 0.15rem;
+}
+
+/* History refresh button */
+.history-refresh {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  vertical-align: middle;
+}
+
+.history-refresh:hover {
+  color: var(--text);
+}
+
+.history-show-more {
+  display: block;
+  margin-top: var(--space-2h);
+  background: none;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.75rem;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.history-show-more:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+
+/* =============================================================================
+   Workspace Halt
+   ============================================================================= */
+.halt-status {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  margin-bottom: var(--space-2);
+}
+
+.halt-status code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--card-h);
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--faint);
+}
+
+.halt-disclaimer {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin: 0 0 var(--space-2h) 0;
+}
+
+.halt-disclaimer code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--card-h);
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--faint);
+}
+
+/* The halt component's own button class (lib/components/halt-controls.js), not the shared Button's. */
+.halt-form .halt-control {
+  margin-right: var(--space-2);
+}
+
+/* =============================================================================
+   Responsive
+   ============================================================================= */
+@media (max-width: 640px) {
+  /* Token responsive: see common-actions.css */
+}
+
+/* The No job suggestion (LIN-3952): the Dispatch page loads style.css and this file, not settings.css, so the
+   few settings words the section uses are styled here, in the same tokens. The decision panel is style.css's. */
+.dispatch-no-job {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dispatch-no-job .settings-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.dispatch-no-job .settings-flash {
+  color: var(--text);
+}
+
+.dispatch-no-job .settings-flash-error {
+  color: var(--red);
+}
+
+.dispatch-no-job-form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.dispatch-no-job .settings-ask-label {
+  display: grid;
+  gap: var(--space-1);
+  font-family: var(--font-content);
+  color: var(--muted);
+}
+
+.dispatch-no-job .settings-ask-reason {
+  font-family: var(--font-content);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+}
+
+.dispatch-no-job-form .btn--primary {
+  justify-self: start;
+}

@@ -1,0 +1,975 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Settings Page Styles
+ *
+ * Styles for the standalone /settings page.
+ * Uses the same tree/node visual language as the dashboard (from style.css).
+ * Settings-specific overrides for labels, toggles, and forms below.
+ */
+
+/* Section styling is canonical now (.section / .section--boxed / .section-header
+   in style.css, LIN-461). `.settings-section` / `.settings-header` survive only
+   as hooks: app.js delegates toggles via `[data-feature]` + `role="switch"`, and
+   several E2E specs assert on `.settings-section` / `.settings-header`. Key/value
+   rows are `.field` (style.css); the `.line` copy this comment once named is gone
+   (LIN-3889). */
+
+/* =============================================================================
+   Settings Groups (LIN-1399)
+   The page-level "User Settings" / "Workspace Settings" wrappers — unboxed
+   (each inner .settings-section keeps its own box), just a heading + generous
+   bottom margin to read as two distinct zones on the same /settings page.
+   ============================================================================= */
+.settings-group {
+  margin-bottom: var(--space-5);
+}
+
+/* =============================================================================
+   Settings Nodes (tree items)
+   ============================================================================= */
+
+/* LIN-3889: `.settings-section .line` (a byte copy of `.field`, 0,2,0) is gone. Tree rows here
+   are `.field` (style.css). The rows that were `.line` lose the copy's padding and size with it:
+   the listed, intended difference on Features, Account, Running, Agent access and Change log. */
+
+/* The dim-label + value row converged onto the canonical `.field` component
+   (style.css, LIN-463): `.settings-label`/`.settings-value` were byte-identical
+   to `.field-label`/`.field-value` and have been retired — labels now render as
+   `.field-label`, the two non-semantic values as `.field-value`. Only the five
+   SEMANTIC value-colour variants survive below: they ride on the `settings-value`
+   class still emitted on those spans (a no-style hook now), and `.connected` /
+   `.disconnected` are also load-bearing E2E selectors (openrouter-auth.spec.js). */
+
+.settings-value.connected {
+  color: var(--green);
+}
+
+.settings-value.env {
+  color: var(--muted);
+}
+
+.settings-value.disconnected {
+  color: var(--muted);
+}
+
+.settings-value.free-tier {
+  color: var(--yellow);
+}
+
+.settings-value.error {
+  color: var(--red);
+}
+
+/* Unattended-use consent status (LIN-2412) — distinct from .connected/
+   .disconnected above so a connected-and-consented render never puts two
+   elements under the same selector (openrouter-auth.spec.js locates the
+   connection status by `.settings-value.connected` alone). */
+.settings-value.consent-granted {
+  color: var(--green);
+}
+
+.settings-value.consent-pending {
+  color: var(--muted);
+}
+
+.consent-notice {
+  max-width: 60ch;
+}
+
+.settings-rows > .consent-notice {
+  border-top: 0;
+}
+
+.settings-form {
+  display: inline;
+  margin: 0;
+}
+
+/* Action buttons: see style.css (.btn--quiet and its tones). `.settings-link` is in style.css (LIN-3889). */
+
+/* =============================================================================
+   Dispatch defaults (LIN-1095)
+
+   The workspace-wide row + ~15 per-prompt-type override rows each pair a harness
+   select with a model input. They use their OWN control classes rather than
+   .model-input — those are strict single-element selectors
+   elsewhere (e.g. tests/e2e/settings.spec.js's model pricing test), and this
+   section renders 16 of these controls on the same page. (The free-text "custom
+   harness" fallback was removed in LIN-1282.)
+   ============================================================================= */
+.dispatch-default-row {
+  flex-wrap: wrap;
+}
+
+/* LIN-3952: the row's label keeps its width (the controls take the rest), and the controls sit in its value, wrapping on a phone. */
+.dispatch-default-row > .settings-row-label {
+  flex: 0 0 auto;
+  min-width: 11ch;
+}
+
+.dispatch-default-row > .settings-row-value {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.harness-select,
+.dispatch-model-input,
+.dispatch-effort-input {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.harness-select {
+  min-width: 12ch;
+}
+
+.harness-select:focus,
+.dispatch-model-input:focus,
+.dispatch-effort-input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.dispatch-model-input::placeholder,
+.dispatch-effort-input::placeholder,
+.dispatch-model-input-other::placeholder {
+  color: var(--muted);
+}
+
+.dispatch-model-input {
+  min-width: 20ch;
+  flex: 1 1 20ch;
+}
+
+/* `other…` free-text escape hatch (LIN-2719) — same control shape as the
+   select it sits beside; .hidden (public/style.css) toggles it on the
+   `other…` sentinel. */
+.dispatch-model-input-other {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 20ch;
+  flex: 1 1 20ch;
+}
+
+.dispatch-model-input-other:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+/* Free-marker hint line (LIN-2719) — never option text, matching the
+   Workspace AI Model pricing hint's convention above. */
+.dispatch-model-hint {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* The effort input shares the model input's growth behaviour so the shared row
+   (renderDispatchDefaultRow, LIN-2616 L5) stays balanced at every one of its
+   five call sites; its content is short, so it gets the narrower basis. */
+.dispatch-effort-input {
+  min-width: 14ch;
+  flex: 1 1 14ch;
+}
+
+/* Progressive disclosure for the 15 per-kind override rows (LIN-1111) —
+   collapsed by default (auto-expanded server-side when a row already has an
+   override, see renderDispatchDefaultsSection), so the common case of "just
+   set the workspace default" isn't buried under 15 rarely-touched rows. */
+.dispatch-kind-overrides-summary {
+  cursor: pointer;
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--text);
+}
+
+.dispatch-preset-kind-overrides .dispatch-kind-rows {
+  margin-top: var(--space-2);
+}
+
+/* =============================================================================
+   Dispatch presets (LIN-1391 S7, restyled on the shared rows in LIN-3952)
+
+   Each preset and the new-preset block is an open settings row (presetRow,
+   dispatchPresetsBody). Its config rows reuse .dispatch-default-row and the
+   control classes above; only the name line and the separators between a
+   list's rows need their own rules.
+   ============================================================================= */
+.dispatch-preset-list > * + *,
+.dispatch-preset-kind-overrides .settings-row + .settings-row {
+  border-top: 1px solid var(--line);
+}
+
+.dispatch-preset-item .settings-row-body > .settings-row,
+.dispatch-preset-item .settings-row-body > .dispatch-preset-toplevel-config > .settings-row {
+  margin-top: var(--space-2);
+}
+
+.dispatch-preset-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.dispatch-preset-name-line > .settings-row-label {
+  min-width: 6ch;
+}
+
+.dispatch-preset-name-input {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 16ch;
+  flex: 1 1 16ch;
+}
+
+.dispatch-preset-name-input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.dispatch-preset-create-submit {
+  padding-block: var(--space-2);
+}
+
+/* =============================================================================
+   Feature Toggles (the switch: LIN-3889 renamed `.toggle-btn` to `.settings-switch`)
+   The row's `.feature-toggle` and `.feature-toggle-label` rules are gone: their
+   gap and min-width never applied, since the row's `.line` copy outranked them.
+   ============================================================================= */
+.feature-form {
+  display: inline-flex;
+}
+
+.settings-switch {
+  font-family: var(--font-content);
+  font-size: 0.85rem;
+  min-width: 5ch;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  background: var(--bg);
+  color: var(--text);
+  text-align: center;
+}
+
+/* LIN-3889: the hover was a literal rgba that did not rebind in dark mode (a fix); it is the
+   subtle-tint token now, which does. */
+.settings-switch:hover {
+  background: var(--card-h);
+}
+
+.settings-switch.toggle-on {
+  border-color: var(--green);
+}
+
+.settings-switch.toggle-on .toggle-state {
+  color: var(--green);
+}
+
+.settings-switch.toggle-off .toggle-state {
+  color: var(--muted);
+}
+
+/* =============================================================================
+   Providers section (LIN-634)
+   ============================================================================= */
+/* LIN-3889: the rule that was here set `gap: var(--space-sm)`, a token defined nowhere, and
+   never applied (0,2,0 `.settings-section .line` won). Deleted (0 px). */
+
+.provider-scope {
+  font-family: var(--font-content);
+  color: var(--text);
+}
+
+.provider-token {
+  font-family: var(--font-structural);
+  color: var(--muted);
+}
+
+.provider-active {
+  color: var(--green);
+  margin-left: var(--space-1);
+}
+
+/* De-emphasized coverage-limitation sub-label (LIN-2357 provider-context disclosure). */
+
+.provider-notice-ok .field-value {
+  color: var(--green);
+}
+
+.provider-notice-fail .field-value {
+  color: var(--red);
+}
+
+.provider-notice-blocked .field-value {
+  color: var(--muted);
+}
+
+/* Inline save feedback */
+.save-feedback {
+  font-size: var(--font-size-sm);
+  color: var(--green);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.save-feedback.visible {
+  opacity: 1;
+}
+
+/* =============================================================================
+   Responsive
+   ============================================================================= */
+@media (max-width: 640px) {
+  .harness-select,
+  .dispatch-model-input,
+  .dispatch-model-input-other,
+  .dispatch-effort-input {
+    min-width: 100%;
+  }
+
+  }
+
+/* =============================================================================
+   LIN-3846: one page per area, built from three kinds of row
+   Desktop: a sidebar of areas beside one ~600px column (Models gets the full
+   width). Phone: the same list; a tap opens the area, "‹ Settings" goes back.
+   Tokens only (light and dark come from the shared theme layer).
+   ============================================================================= */
+.settings-shell {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.settings-pane {
+  min-width: 0;
+  max-width: 600px;
+}
+
+.settings-shell[data-wide="true"] .settings-pane {
+  max-width: none;
+}
+
+.settings-back {
+  display: none;
+  color: var(--brand-dim);
+  text-decoration: none;
+  margin-bottom: var(--space-2);
+}
+
+.settings-area-title {
+  font-family: var(--font-content);
+  font-size: 1.2em;
+  font-weight: 600;
+  margin: 0 0 var(--space-1) 0;
+}
+
+.settings-area-purpose {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin: 0 0 var(--space-3) 0;
+}
+
+.settings-nav-group {
+  margin-bottom: var(--space-3);
+}
+
+.settings-nav-title {
+  font-family: var(--font-content);
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 var(--space-1) 0;
+}
+
+.settings-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.settings-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.55rem 0.6rem;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+  font-family: var(--font-content);
+  font-size: 0.95em;
+}
+
+.settings-nav-link:hover,
+.settings-nav-link.is-current {
+  background: var(--card);
+}
+
+.settings-nav-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-state {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.settings-state-warn {
+  color: var(--amber-dim);
+}
+
+.settings-state-bad {
+  color: var(--red-dim);
+}
+
+.settings-dot {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: var(--radius-full);
+  background: var(--red);
+  margin-right: 0.35em;
+}
+
+.settings-chevron {
+  color: var(--muted);
+}
+
+/* Groups and rows */
+.settings-group-block {
+  margin-bottom: var(--space-4);
+}
+
+.settings-group-title {
+  font-family: var(--font-content);
+  font-size: 0.8em;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin: 0 0 var(--space-1) 0;
+}
+
+.settings-rows {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.settings-rows > * + *,
+.settings-rows > .settings-row-form + * {
+  border-top: 1px solid var(--line);
+}
+
+/* LIN-3889: non-row children of a row list (Account's consent notice and logout link) take the rows' inset; at base the whole card sat flush to the edge, and the row padding alone left these two out of line. */
+.settings-rows > .consent-notice,
+.settings-rows > .settings-action-red:not(.settings-row) {
+  margin-inline: 0.8rem;
+}
+
+/* LIN-3952: the consent notice has no row padding of its own, so its last line sat on the card's bottom border. It takes a step of the spacing scale top and bottom. */
+.settings-rows > .consent-notice {
+  padding-block: var(--space-2);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: 0.7rem 0.8rem;
+  font-family: var(--font-content);
+  font-size: 0.95em;
+  color: var(--text);
+  text-decoration: none;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.settings-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-row-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.settings-row-value {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.settings-row-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-row-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-row-open,
+.settings-ask {
+  display: block;
+}
+
+.settings-row-body,
+.settings-ask-form {
+  padding-top: var(--space-2);
+}
+
+.settings-ask-text {
+  color: var(--muted);
+  margin: 0 0 var(--space-2) 0;
+}
+
+.settings-ask-label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+/* Cancel is a link styled as a quiet button with no tone, so it takes the muted text colour, not the link blue. */
+.settings-ask-cancel {
+  color: var(--muted);
+}
+
+/* The ask's Confirm and Cancel sit side by side, Confirm first (LIN-3890). */
+.settings-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-ask-reason,
+.settings-newkey-label,
+.settings-dispatcher-label {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  margin-top: var(--space-1);
+}
+
+.settings-action-teal,
+.settings-action-teal .settings-row-label {
+  color: var(--brand-dim);
+}
+
+.settings-action-red,
+.settings-action-red .settings-row-label {
+  color: var(--red-dim);
+}
+
+.settings-row-action {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-content);
+}
+
+.settings-row-form {
+  margin: 0;
+}
+
+.settings-note {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  margin: var(--space-1) 0 0 0;
+}
+
+.settings-flash {
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+}
+
+.settings-flash-error {
+  color: var(--red-dim);
+}
+
+.settings-inline-form {
+  display: inline;
+}
+
+[data-settings-undo] {
+  background: none;
+  border: 0;
+  color: var(--brand-dim);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.settings-segmented {
+  display: inline-flex;
+  gap: 0;
+}
+
+.settings-theme-choice {
+  font: inherit;
+  padding: 0.3rem 0.8rem;
+  background: none;
+  color: var(--text);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.settings-theme-choice.is-selected {
+  background: var(--brand);
+  color: var(--bg);
+  border-color: var(--brand);
+}
+
+.settings-newkey-secret {
+  overflow-wrap: anywhere;
+  font-family: var(--font-structural);
+}
+
+/* Settings › Taking work (LIN-4698): what each way is (a line at the head of its rows, padded as a row is), the
+   Simple Dispatcher key shown once, and each way's status. */
+.settings-way-about {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+}
+
+.settings-dispatcher-token {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: var(--font-structural);
+  margin: var(--space-1) 0;
+}
+
+.settings-check-again {
+  margin-left: var(--space-2);
+  font-size: 0.9em;
+}
+
+.settings-way-status[data-tone="ok"] {
+  color: var(--brand-dim);
+}
+
+.settings-way-status[data-tone="warn"] {
+  color: var(--amber-dim);
+}
+
+/* Phone: the list, or the page with "‹ Settings". No sideways scroll. */
+@media (max-width: 760px) {
+  /* LIN-3890 outcome 8: the phone sizes are this root's. The body is 13px below 400px (style.css), and
+     `em` compounds, so rows (0.95em) read 12.4px. 1rem makes rows 15.2px and notes 13.6px at 390. */
+  .settings-shell {
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 1rem;
+  }
+
+  .settings-shell[data-view="index"] .settings-pane {
+    display: none;
+  }
+
+  .settings-shell[data-view="area"] .settings-nav {
+    display: none;
+  }
+
+  /* The phone list selects nothing (the desktop area beside it is the only current one). */
+  .settings-shell[data-view="index"] .settings-nav-link.is-current {
+    background: none;
+  }
+
+  /* A label keeps its words: it takes the width its text needs, and a long value wraps to its own line
+     under the label, not in a one-character column beside it (LIN-3890, the key row and the add row). */
+  .settings-row-label {
+    flex-basis: auto;
+  }
+
+  .settings-row-summary {
+    flex-wrap: wrap;
+  }
+
+  .settings-row-summary > .settings-row-value {
+    flex: 1 0 100%;
+    min-width: 0;
+    order: 2;
+  }
+
+  .settings-back {
+    display: inline-block;
+  }
+
+  .settings-pane {
+    max-width: none;
+  }
+}
+
+/* =============================================================================
+   Models page (LIN-3855)
+
+   The rows are the shared settings rows (lib/components/settings-row.js). The
+   decision panel is styled in style.css (LIN-3962); the spend bar (settings-spend-bar.js)
+   and the filter are the page's own pieces. On a phone the open row is a
+   full-screen sheet and nothing scrolls sideways.
+   ============================================================================= */
+.settings-field[hidden] {
+  display: none;
+}
+
+.settings-field-label {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
+.settings-field-control:focus {
+  border-color: var(--brand);
+}
+
+.settings-spend-bar {
+  display: block;
+  width: 100%;
+  height: 0.5em;
+  margin-top: var(--space-1);
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--line);
+  overflow: hidden;
+}
+
+/* The bar is a native <progress>, styled with the house tokens rather than the browser's blue (LIN-3952). */
+.settings-spend-bar::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.settings-spend-bar::-webkit-progress-value {
+  background: var(--brand);
+}
+
+.settings-spend-bar::-moz-progress-bar {
+  background: var(--brand);
+}
+
+/* A job's figures at rest, after its value: total, typical run and share (LIN-3952 item 1). */
+.settings-row-figures {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.settings-row-figures .settings-row-typical {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.settings-row-figures .settings-spend-bar {
+  width: 4rem;
+  margin-top: 0;
+}
+
+.settings-group-meta {
+  margin-left: var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: normal;
+}
+
+/* "Show N more" is a row of its own, under the jobs at rest (LIN-3952). */
+.models-fold-summary {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.models-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.models-fold[open] > .models-fold-summary {
+  color: var(--muted);
+}
+
+.settings-filter {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  color: var(--muted);
+  margin-bottom: var(--space-3);
+}
+
+.settings-filter-link {
+  color: var(--muted);
+}
+
+.settings-filter-link.is-current {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* The save blocks sit between the Models groups: a gap on both sides, and the reason labels in the sans
+   the other Settings labels use (LIN-3855 review). */
+.models-preset-save {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+/* The pending bar (LIN-3952 item 4): it stays in view at the foot of the screen while anything is staged, on desktop
+   and phone, and above an open phone sheet (z-index 61 over the sheet's 60). It is one line on desktop and a compact
+   stack on a phone; the client hides it while nothing is staged. */
+.models-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 61;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.models-save.is-idle {
+  display: none;
+}
+
+.models-save-count,
+.models-save .settings-note {
+  margin: 0;
+}
+
+.models-save-reason {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.models-save-reason .settings-ask-reason {
+  width: 100%;
+  min-width: 0;
+}
+
+.models-save-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A staged row shows its pending value in its summary, and is marked (LIN-3952 item 4). A saved row is marked the same way. */
+.models-row-pending {
+  color: var(--brand-dim);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.settings-row.is-staged > summary .settings-row-label {
+  font-weight: 600;
+}
+
+.models-saved {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .models-save {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-2);
+  }
+
+  .models-save-actions {
+    justify-content: flex-end;
+  }
+
+}
+
+.models-save .settings-ask-label,
+.models-preset-save .settings-ask-label {
+  font-family: var(--font-content);
+}
+
+/* A row's flag (a job's "no runs", "saved") is a tag after its name, not part of it (LIN-3855 review). Shared by every
+   drillRow that carries one, so the Models rows and the styleguide's ranked-row sample read the same (LIN-3952). */
+.settings-row-flags {
+  margin-left: var(--space-2);
+}
+
+.settings-row-flag {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.85em;
+}
+
+/* LIN-4690: a copied token's first pick-up address is a machine fact, so it is mono (the typographic split). */
+.settings-run-key-address {
+  font-family: var(--font-structural);
+}
+
+@media (max-width: 640px) {
+  .models-form details.settings-row-open[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    overflow-y: auto;
+    background: var(--bg);
+    padding: var(--space-4);
+    /* The sticky bar sits over the sheet's foot (z-index 61), so the last field clears it by the bar's height (LIN-3952).
+       Set after the shorthand above, which would otherwise reset it. Six steps of the scale's largest rung: no token is 12rem. */
+    padding-bottom: calc(var(--space-5) * 6);
+  }
+
+  .settings-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-field-control {
+    width: 100%;
+  }
+}

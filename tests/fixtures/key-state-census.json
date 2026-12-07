@@ -1,0 +1,526 @@
+{
+  "lib/catalog-rate.js::memo": {
+    "disposition": "not-state",
+    "why": "A WeakMap from a catalog pricing object to its converted rate (LIN-4358): a pure function of its key, keyed by the object itself, so it holds nothing per workspace and empties when the catalog snapshot is dropped."
+  },
+  "lib/chat-tools.js::prStatusCache": {
+    "disposition": "global-only",
+    "exception": "pr-status-chat-cache"
+  },
+  "lib/ci-wake-sweep.js::access": {
+    "disposition": "not-state",
+    "why": "A per-tick memo, cleared at the start of every sweep tick by reset(at)."
+  },
+  "lib/ci-wake-sweep.js::attempts": {
+    "disposition": "global-only",
+    "exception": "ci-wake-sweep-backoff"
+  },
+  "lib/connection-binding.js::byBinding": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/connection-binding.js::byWorkspace": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/connection-credential.js::inflight": {
+    "disposition": "global-only",
+    "exception": "connection-refresh-inflight"
+  },
+  "lib/connection-credential.js::lookups": {
+    "disposition": "registered",
+    "holder": "installation-lookups"
+  },
+  "lib/connection-credential.js::mintFailures": {
+    "disposition": "global-only",
+    "exception": "connection-credential-caches"
+  },
+  "lib/connection-credential.js::pendingByKey": {
+    "disposition": "global-only",
+    "exception": "connection-credential-caches"
+  },
+  "lib/connection-credential.js::tokens": {
+    "disposition": "global-only",
+    "exception": "connection-credential-caches"
+  },
+  "lib/dispatch-factory.js::dispatchGuardTaskDoneCache": {
+    "disposition": "registered",
+    "holder": "task-done:dispatch-guard"
+  },
+  "lib/dispatch-store.js::_lineageBackfills": {
+    "disposition": "database-backed",
+    "why": "A field of DispatchQueueStore; the store is database-backed and its own /test/clear-* routes reset it."
+  },
+  "lib/github-pr-status.js::failOpenPrStatusCache": {
+    "disposition": "global-only",
+    "exception": "pr-status-fail-open"
+  },
+  "lib/github-pr-status.js::seededPrStatus": {
+    "disposition": "global-only",
+    "exception": "pr-status-seeded"
+  },
+  "lib/harbour-comment-post.js::posters": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/key-state.js::exceptions": {
+    "disposition": "not-state",
+    "why": "The registry\u2019s own table of exception names."
+  },
+  "lib/key-state.js::holders": {
+    "disposition": "not-state",
+    "why": "The registry\u2019s own table of holder names."
+  },
+  "lib/library.js::cache": {
+    "disposition": "global-only",
+    "exception": "library-cache"
+  },
+  "lib/library.js::presenceCache": {
+    "disposition": "global-only",
+    "exception": "library-cache"
+  },
+  "lib/library.js::seen": {
+    "disposition": "not-state",
+    "why": "Built per call by createSlugger and discarded with the render."
+  },
+  "lib/observation-sessions-materializer.js::backfillInflight": {
+    "disposition": "global-only",
+    "exception": "observation-materializer-inflight"
+  },
+  "lib/observation-sessions-materializer.js::inflight": {
+    "disposition": "global-only",
+    "exception": "observation-materializer-inflight"
+  },
+  "lib/pipeline-loops.js::_warnedMalformedCauses": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/pr-state-store.js::prStateSharedCache": {
+    "disposition": "global-only",
+    "exception": "pr-state-shared"
+  },
+  "lib/prompts/agent-onboarding.js::buildAgentOnboarding": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "lib/prompts/runner-kickoff.js::buildRunnerKickoff": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "lib/providers/jira/fake-client.js::propertiesByIssue": {
+    "disposition": "not-state",
+    "why": "A test fake's per-issue entity-property store (LIN-4450), owned by one createFakeJiraClient instance that each test builds afresh; it holds no workspace state and is never shared between fakes."
+  },
+  "lib/providers/linear/index.js::linearFetch": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "lib/providers/registry.js::providers": {
+    "disposition": "global-only",
+    "exception": "provider-registry"
+  },
+  "lib/proxy-credential-trail.js::credentialResolutions": {
+    "disposition": "global-only",
+    "exception": "proxy-credential-trail"
+  },
+  "lib/proxy-dedupe.js::entries": {
+    "disposition": "global-only",
+    "exception": "comment-dedupe"
+  },
+  "lib/proxy-dedupe.js::generations": {
+    "disposition": "global-only",
+    "exception": "comment-dedupe"
+  },
+  "lib/question-task-titles.js::entries": {
+    "disposition": "registered",
+    "holder": "question-task-titles"
+  },
+  "lib/refresh-on-resolve-gate.js::lastAttempt": {
+    "disposition": "registered",
+    "holder": "refresh-on-resolve:cooldown"
+  },
+  "lib/rejected-credentials.js::byteIdenticalRejections": {
+    "disposition": "global-only",
+    "exception": "rejected-credentials:fingerprint-maps"
+  },
+  "lib/rejected-credentials.js::entries": {
+    "disposition": "global-only",
+    "exception": "rejected-credentials:fingerprint-maps"
+  },
+  "lib/rejected-credentials.js::rejectionCounts": {
+    "disposition": "global-only",
+    "exception": "rejected-credentials:fingerprint-maps"
+  },
+  "lib/rejected-credentials.js::scopeAttempts": {
+    "disposition": "registered",
+    "holder": "rejected-credentials:scope-attempts"
+  },
+  "lib/rejected-credentials.js::supersessions": {
+    "disposition": "global-only",
+    "exception": "rejected-credentials:fingerprint-maps"
+  },
+  "lib/rejected-credentials.js::witnessed": {
+    "disposition": "global-only",
+    "exception": "rejected-credentials:fingerprint-maps"
+  },
+  "lib/render-run-steps.js::EMPTY_SET": {
+    "disposition": "not-state",
+    "why": "An empty constant, read only; nothing writes to it."
+  },
+  "lib/run-controls.js::memo": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/run-paragraph-store.js::_map": {
+    "disposition": "database-backed",
+    "why": "In-memory fallback inside InMemoryRunParagraphStore; the durable collection is out of scope."
+  },
+  "lib/run-summary-cache.js::_map": {
+    "disposition": "database-backed",
+    "why": "In-memory fallback inside InMemoryRunSummaryCacheStore; the durable collection is out of scope."
+  },
+  "lib/run-view.js::EMPTY_SET": {
+    "disposition": "not-state",
+    "why": "An empty constant, read only; nothing writes to it."
+  },
+  "lib/scheduler.js::jobs": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/scheduler.js::timers": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/session-summary-cache.js::_map": {
+    "disposition": "database-backed",
+    "why": "In-memory fallback inside InMemorySessionSummaryCacheStore; the durable collection is out of scope."
+  },
+  "lib/sessions-feed-cache.js::entries": {
+    "disposition": "registered",
+    "holder": "sessions-feed"
+  },
+  "lib/task-done-cache.js::entries": {
+    "disposition": "registered",
+    "holder": "task-done:dashboard"
+  },
+  "lib/task-facts-holder.js::entries": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "lib/task-facts-holder.js::generations": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "lib/task-facts-holder.js::inFlight": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "lib/task-facts-holder.js::lastAttemptAt": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "lib/task-facts-holder.js::pages": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "lib/unpriced-models.js::seen": {
+    "disposition": "global-only",
+    "exception": "process-lifetime-memos"
+  },
+  "lib/workspace-halt.js::_lastKnownHalt": {
+    "disposition": "database-backed",
+    "why": "A field of WorkspaceHaltStore, coherent only with its own clearWorkspaceHalt; out of scope per the plan."
+  },
+  "lib/workspace-halt.js::_writeGeneration": {
+    "disposition": "database-backed",
+    "why": "A field of WorkspaceHaltStore, coherent only with its own clearWorkspaceHalt; out of scope per the plan."
+  },
+  "lib/workspace-issues-memo.js::entries": {
+    "disposition": "registered",
+    "holder": "workspace-issues-memo"
+  },
+  "lib/task-timeline.js::cache": {
+    "disposition": "registered",
+    "holder": "task-timeline-fragment"
+  },
+  "lib/task-timeline.js::epochs": {
+    "disposition": "registered",
+    "holder": "task-timeline-fragment"
+  },
+  "lib/task-timeline.js::inflight": {
+    "disposition": "registered",
+    "holder": "task-timeline-fragment"
+  },
+  "lib/workspace-kpis-cache.js::entries": {
+    "disposition": "registered",
+    "holder": "workspace-kpis-cache"
+  },
+  "lib/workspace-kpis-cache.js::inflight": {
+    "disposition": "registered",
+    "holder": "workspace-kpis-cache"
+  },
+  "lib/workspace-token-cache.js::entries": {
+    "disposition": "registered",
+    "holder": "workspace-token"
+  },
+  "lib/workspace-token-cache.js::tombstones": {
+    "disposition": "registered",
+    "holder": "workspace-token"
+  },
+  "lib/workspace-token-refresh.js::inflight": {
+    "disposition": "global-only",
+    "exception": "workspace-token-refresh-inflight"
+  },
+  "routes/dashboard.js::sessionsFeedCache": {
+    "disposition": "registered",
+    "holder": "sessions-feed"
+  },
+  "routes/dashboard.js::taskDoneCache": {
+    "disposition": "registered",
+    "holder": "task-done:dashboard"
+  },
+  "routes/provider-auth-routers.js::github": {
+    "disposition": "not-state",
+    "why": "An auth-route factory in the provider table, not a container; it holds no per-key state of its own (routes/provider-auth-routers.js)."
+  },
+  "routes/provider-auth-routers.js::jira": {
+    "disposition": "not-state",
+    "why": "An auth-route factory in the provider table, not a container; it holds no per-key state of its own (routes/provider-auth-routers.js)."
+  },
+  "routes/provider-auth-routers.js::linear": {
+    "disposition": "not-state",
+    "why": "An auth-route factory in the provider table, not a container; it holds no per-key state of its own (routes/provider-auth-routers.js)."
+  },
+  "routes/proxy.js::commentDedupe": {
+    "disposition": "global-only",
+    "exception": "comment-dedupe"
+  },
+  "routes/proxy.js::commentDedupeGenerations": {
+    "disposition": "delegated",
+    "to": "lib/proxy-dedupe.js::generations"
+  },
+  "routes/proxy.js::provenCredentials": {
+    "disposition": "global-only",
+    "exception": "rate-limiters"
+  },
+  "routes/runner-kit.js::cache": {
+    "disposition": "global-only",
+    "exception": "runner-kit-cache"
+  },
+  "routes/task-chat.js::createToolCatalog": {
+    "disposition": "not-state",
+    "why": "The chat tool catalog factory; a catalog is built per call site and starts cold (its PR-status cache is the `pr-status-chat-cache` exception)."
+  },
+  "routes/task-share.js::cache": {
+    "disposition": "global-only",
+    "exception": "task-share-cache"
+  },
+  "routes/task-share.js::inflight": {
+    "disposition": "global-only",
+    "exception": "task-share-cache"
+  },
+  "routes/task-share.js::maskLogged": {
+    "disposition": "global-only",
+    "exception": "task-share-cache"
+  },
+  "routes/test.js::jiraOwnFakes": {
+    "disposition": "not-state",
+    "why": "LIN-4658: the Jira fakes an `own: true` seed made, by its Basic credential's email. Each seed mints a fresh random urlKey, account and email, so no later seed reuses a key and no per-key reset has anything to clear; at most 16 are kept, the oldest dropped first."
+  },
+  "routes/test.js::yapBuffers": {
+    "disposition": "global-only",
+    "exception": "yap-buffers"
+  },
+  "server.js::_workspaceTitleResolver": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::changePrReaderFor": {
+    "disposition": "not-state",
+    "why": "Built by createChangePrReaders (lib/change-records.js), a factory that keeps no Map, Set or WeakMap of its own: each PR read goes through readPrStatusOf, whose shared cache is the listed lib/github-pr-status.js::failOpenPrStatusCache."
+  },
+  "server.js::connectionAccess": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::credentialReadability": {
+    "disposition": "not-state",
+    "why": "Its factory (createCredentialReadability, lib/connection-credential.js) keeps no Map, Set or WeakMap: each call is a fresh read of the binding's own stores (LIN-4672)."
+  },
+  "server.js::dashboardTaskDoneCache": {
+    "disposition": "registered",
+    "holder": "task-done:dashboard"
+  },
+  "server.js::emailTransport": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::homeRowStates": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::installationTokenFor": {
+    "disposition": "delegated",
+    "to": "lib/connection-credential.js::tokens"
+  },
+  "server.js::listWorkspacePeople": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::questionTaskTitles": {
+    "disposition": "delegated",
+    "to": "lib/question-task-titles.js::entries"
+  },
+  "server.js::readTaskTimeline": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::keyState": {
+    "disposition": "not-state",
+    "why": "The registry itself (lib/key-state.js)."
+  },
+  "server.js::kpiPage": {
+    "disposition": "global-only",
+    "exception": "kpi-cache"
+  },
+  "server.js::leftoverStep": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level); the workspace resolver it wraps is reset on every call (LIN-4373)."
+  },
+  "server.js::listAuthorizedAccountConnectionsFor": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::observationMaterializer": {
+    "disposition": "delegated",
+    "to": "lib/observation-sessions-materializer.js::inflight"
+  },
+  "server.js::onTicketWrite": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::prStateStore": {
+    "disposition": "delegated",
+    "to": "lib/pr-state-store.js::prStateSharedCache"
+  },
+  "server.js::precomputeRunParagraph": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::precomputeSessionSummary": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::recordPipelineMerge": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::refreshConnectionCredential": {
+    "disposition": "delegated",
+    "to": "lib/connection-credential.js::inflight"
+  },
+  "server.js::refreshOnResolveGate": {
+    "disposition": "registered",
+    "holder": "refresh-on-resolve:cooldown"
+  },
+  "server.js::readPageCopy": {
+    "disposition": "delegated",
+    "to": "server.js::taskFacts"
+  },
+  "server.js::refreshTaskFacts": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "server.js::rejectedCredentialRegistry": {
+    "disposition": "delegated",
+    "to": "lib/rejected-credentials.js::scopeAttempts"
+  },
+  "server.js::requestUsageLoader": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level). LIN-4201: a stateless wrapper over the request-usage store's listForAnchors."
+  },
+  "server.js::resolveWorkspaceUrlKey": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::secondaryRemint": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::sessionsFeedCache": {
+    "disposition": "registered",
+    "holder": "sessions-feed"
+  },
+  "server.js::taskFacts": {
+    "disposition": "registered",
+    "holder": "task-facts"
+  },
+  "server.js::taskPageLoader": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::timelineFragment": {
+    "disposition": "delegated",
+    "to": "lib/task-timeline.js::cache"
+  },
+  "server.js::urlKeyHolderFinder": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::waitingStanding": {
+    "disposition": "not-state",
+    "why": "LIN-4242: the factory instance keeps no empty Map, Set or WeakMap of its own; it reads the stores it was given on each call (census scan, factory-level)."
+  },
+  "server.js::workspaceIssuesMemo": {
+    "disposition": "registered",
+    "holder": "workspace-issues-memo"
+  },
+  "server.js::workspaceOwnerCheck": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::workspaceRemovalRevoker": {
+    "disposition": "not-state",
+    "why": "Its factory keeps no empty Map, Set or WeakMap of its own (census scan, factory-level)."
+  },
+  "server.js::workspaceRestore": {
+    "disposition": "not-state",
+    "why": "Its factory (createWorkspaceRestore, lib/account-workspace-restore.js) keeps no Map, Set or WeakMap: each reconcile reads the account's edges, registry rows and Connections fresh, and its throttle stamp lives on the session (LIN-4701)."
+  },
+  "server.js::workspaceTokenCache": {
+    "disposition": "registered",
+    "holder": "workspace-token"
+  },
+  "lib/records/serial-line.js::inLine": {
+    "disposition": "not-state",
+    "why": "LIN-4531 leftover: the shared in-process line (createSerialLine). Each instance's map holds the running step's tail promise per key, removed when that step settles, so it holds nothing between steps; each caller names its own cross-request guard."
+  },
+  "lib/records/writes.js::serially": {
+    "disposition": "not-state",
+    "why": "LIN-4503: the ticket step's line per task (a createSerialLine instance, lib/records/serial-line.js). It holds only in-flight tails, emptied as each step settles; the cross-request guard is the ticket claim, not this line."
+  },
+  "lib/question-answers.js::serialisedOn": {
+    "disposition": "not-state",
+    "why": "LIN-4531: the answer and dismiss line per question (a createSerialLine instance, lib/records/serial-line.js). It holds only in-flight tails, emptied as each step settles; the cross-request guard is the question's own state (an ended question answers 409) and the follow-up marker."
+  },
+  "server.js::ticketWriter": {
+    "disposition": "not-state",
+    "why": "The checked records writer (lib/records/writes.js createRecordWrites), built once over the records store: it keeps no per-key state of its own, its tracker reads and store writes happen per call."
+  },
+  "lib/places.js::byKey": {
+    "disposition": "not-state",
+    "why": "The place registry's lookup by key and alias (LIN-4562), built once at load from the frozen PLACES and DRILLED lists: the same for every workspace and never written after."
+  },
+  "server.js::workspaceCreationLimiter": {
+    "disposition": "database-backed",
+    "why": "A per-address limiter whose count lives in the shared rate-limit-hits collection (lib/rate-limit-store.js SharedRateLimitStore, LIN-4687), not in process memory; skipped in test mode, so no seed seam needs to reset it."
+  },
+  "server.js::emailSendLimiter": {
+    "disposition": "database-backed",
+    "why": "A per-address limiter whose count lives in the shared rate-limit-hits collection (lib/rate-limit-store.js SharedRateLimitStore, LIN-4687), not in process memory; skipped in test mode, so no seed seam needs to reset it."
+  },
+  "server.js::jiraLinkLimiter": {
+    "disposition": "database-backed",
+    "why": "A per-address limiter whose count lives in the shared rate-limit-hits collection (lib/rate-limit-store.js SharedRateLimitStore, LIN-4687), not in process memory; skipped in test mode, so no seed seam needs to reset it."
+  }
+}

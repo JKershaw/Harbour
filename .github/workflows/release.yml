@@ -1,0 +1,72 @@
+name: Release
+
+# LIN-4611. Publishes @jkershaw/harbour to npm when a version tag lands on the
+# public repo, JKershaw/Harbour. Nobody publishes by hand (decided 6 Dec).
+#
+# The export (scripts/export/export.mjs --push) pushes main and the annotated
+# tag v<version> together, after its tests gate ran CI's unit and e2e steps on
+# the exact tagged tree, so this job does not rerun them. It runs the pack smoke
+# (npm run test:pack: the real tarball, installed and booted) and publishes.
+#
+# Trusted publishing (npm OIDC): no token or secret anywhere. npm's
+# trusted-publisher link for the package names this repo, this file by name
+# (release.yml) and no environment, so renaming the file or adding an
+# `environment:` fails the publish. npm attaches provenance by itself and
+# refuses it (E422) unless package.json repository.url is this repo. It needs
+# npm 11.5.1 or later; the job fails rather than upgrade npm on the fly.
+#
+# Trusted publishing needs a GitHub-hosted runner. runs-on uses the repo's one
+# switch (tests/unit/ci-workflow.test.js), and the public repo never sets
+# CI_RUNS_ON, so this always runs on GitHub's machines.
+#
+# The workshop (JKershaw/LinearViewer) holds this file too, and it reaches
+# Harbour through the export (scripts/export/manifest.json). The repository
+# guard on the job means a tag pushed anywhere else never publishes.
+# tests/unit/release-workflow.test.js holds each property above.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Publish to npm
+    if: github.repository == 'JKershaw/Harbour'
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: The tag is v + the package version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not v$VERSION (package.json version). Nothing published."
+            exit 1
+          fi
+
+      - name: npm is 11.5.1 or later (trusted publishing needs it)
+        run: |
+          NPM_VERSION=$(npm --version)
+          if ! node -e "const [a, b, c] = process.argv[1].split('.').map(n => parseInt(n, 10)); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)" "$NPM_VERSION"; then
+            echo "::error::npm $NPM_VERSION is older than 11.5.1, which trusted publishing needs. Move .nvmrc to a Node that ships a newer npm. Nothing published."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pack smoke (the real tarball, installed and booted)
+        run: npm run test:pack
+
+      - name: Publish to npm (trusted publishing, provenance)
+        run: npm publish

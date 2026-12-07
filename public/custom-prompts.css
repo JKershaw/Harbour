@@ -1,0 +1,196 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Custom Prompts Page Styles
+ */
+
+/* =============================================================================
+   Toolbar
+   ============================================================================= */
+.custom-prompts-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.custom-prompts-count {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+/* Section styling is canonical now (.section in style.css, LIN-461); the
+   per-page `.custom-prompts-section` wrapper class was retired. */
+
+/* =============================================================================
+   Empty State
+   ============================================================================= */
+.custom-prompts-empty {
+  color: var(--muted);
+  font-size: 0.9em;
+  padding: var(--space-5) 0;
+  text-align: center;
+}
+
+/* =============================================================================
+   Prompt Cards
+   ============================================================================= */
+/* The card container (.custom-prompt-card) and its header row
+   (.custom-prompt-header) are now the canonical `.card` / `.card-header`
+   (style.css, LIN-468); those class names survive on the markup (server +
+   client) as no-style E2E/JS hooks. Only the custom-prompt-specific children
+   below remain here. */
+
+.custom-prompt-name {
+  font-family: var(--font-content);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.custom-prompt-preview {
+  font-family: var(--font-structural);
+  font-size: 0.8em;
+  color: var(--muted);
+  background: rgba(0, 0, 0, 0.02);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  margin: 0 0 var(--space-2) 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 6em;
+  overflow: hidden;
+}
+
+.custom-prompt-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* =============================================================================
+   Editor
+   ============================================================================= */
+.custom-prompt-editor {
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  background: rgba(37, 99, 235, 0.02);
+}
+
+.editor-field {
+  margin-bottom: var(--space-2h);
+}
+
+.editor-label {
+  display: block;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin-bottom: var(--space-1);
+}
+
+.custom-prompt-name-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  padding: 0.35rem var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.custom-prompt-name-input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.custom-prompt-template-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  padding: var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  resize: vertical;
+  min-height: 6em;
+}
+
+.custom-prompt-template-input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.editor-char-count {
+  display: block;
+  text-align: right;
+  font-size: 0.8em;
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+
+.editor-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* =============================================================================
+   Variable Reference
+   ============================================================================= */
+.variable-reference {
+  margin-bottom: var(--space-2h);
+  font-size: var(--font-size-sm);
+}
+
+.variable-reference summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-family: var(--font-content);
+}
+
+.variable-list {
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  background: rgba(0, 0, 0, 0.02);
+  border-radius: var(--radius-sm);
+}
+
+.variable-item {
+  padding: 0.2rem 0;
+  font-family: var(--font-content);
+}
+
+.variable-item code {
+  font-family: var(--font-structural);
+  color: var(--blue);
+  background: rgba(37, 99, 235, 0.08);
+  padding: 0.1rem 0.3rem;
+  border-radius: 2px;
+}
+
+.variable-desc {
+  color: var(--muted);
+  margin-left: var(--space-2);
+}
+
+/* =============================================================================
+   Responsive
+   ============================================================================= */
+@media (max-width: 640px) {
+  .custom-prompt-editor {
+    padding: var(--space-2h);
+  }
+
+  .custom-prompt-name-input,
+  .custom-prompt-template-input {
+    font-size: 16px; /* prevent iOS zoom */
+  }
+
+  .variable-reference[open] .variable-list {
+    /* Keep visible but don't force open on mobile */
+  }
+}

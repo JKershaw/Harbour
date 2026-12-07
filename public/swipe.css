@@ -1,0 +1,1000 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* ==========================================================================
+   Swipe Page - Mobile-First Task Cards
+   ========================================================================== */
+
+/* LIN-4564: the page sits in the frame (lib/components/frame.js), which owns the one left edge, the gutter and the h1;
+   the column starts at that edge rather than centring itself. */
+.swipe-page {
+  max-width: 520px;
+  padding: 0 0 var(--space-5);
+}
+
+/* Filter Bar */
+.swipe-filter-bar {
+  margin-bottom: var(--space-2h);
+}
+
+.swipe-filter-select {
+  width: 100%;
+  padding: var(--space-2) var(--space-2h);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23999' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+}
+
+/* Card Area */
+.swipe-card-area {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Navigation row: arrows + dots together below card */
+.swipe-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2h);
+  padding: 0.6rem 0 0.4rem;
+}
+
+/* Arrow Buttons — nav-row circles. Given real button weight (LIN-1224): stronger
+   border + a resting shadow so they read as pressable, an inverting hover, and a
+   distinctly inert disabled state (dashed hairline, no fill/shadow) rather than a
+   faint dim that reads as "still clickable". */
+.swipe-arrow {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-base);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.swipe-arrow:hover:not(:disabled) {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+.swipe-arrow:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(1px);
+}
+
+.swipe-arrow:disabled {
+  opacity: 0.6;
+  cursor: default;
+  color: var(--faint);
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+/* Card Container */
+.swipe-card-container {
+  overflow: hidden;
+  position: relative;
+}
+
+/* Card */
+.swipe-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0;
+  background: var(--bg);
+  will-change: transform, opacity;
+  transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              opacity 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: grab;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+/* Dark elevation (LIN-1224): on near-black --bg the S1 hairline border and the
+   small shadow both vanish, so the card read as flat. Lift it onto the raised
+   --card surface with the stronger border + the theme-aware --shadow-lg (the
+   LIN-1046 token family) so the card is a clearly raised panel above the page. */
+.theme-dark .swipe-card {
+  background: var(--card);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-lg);
+}
+
+.swipe-card.swiping {
+  transition: none;
+  cursor: grabbing;
+}
+
+.swipe-card.exiting {
+  transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+}
+
+.swipe-card.entering {
+  transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+}
+
+.swipe-card-empty {
+  font-family: var(--font-content);
+  text-align: center;
+  color: var(--muted);
+  padding: 3rem var(--space-3);
+  font-style: italic;
+}
+
+/* Status accent bar at top of card — the shared AccentBar primitive
+   (.accent-bar / .accent-bar--<state>, public/style.css §Theme S2). State →
+   token colour is owned there; no bespoke gradients here. */
+
+/* Card inner content */
+.swipe-card-inner {
+  padding: var(--space-3) 1.25rem 1.25rem;
+}
+
+/* Card Header: status + identifier + position */
+.swipe-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+}
+
+.swipe-card-status {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* The state pill converges on the canonical .status-pill component
+   (public/style.css); its glyph + state colours are owned there. */
+
+.swipe-card-identifier {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.swipe-card-position {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.02em;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 50%;
+}
+
+/* Card Title */
+.swipe-card-title {
+  font-family: var(--font-content);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  margin-bottom: var(--space-2h);
+  color: var(--text);
+  word-break: break-word;
+  letter-spacing: -0.01em;
+}
+
+.swipe-card-title.done {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+/* Card Meta */
+.swipe-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  padding-bottom: var(--space-1);
+}
+
+.swipe-card-meta-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swipe-card-meta-label {
+  font-family: var(--font-content);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  min-width: 56px;
+}
+
+.swipe-card-meta-value {
+  font-family: var(--font-content);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+/* Priority Dots */
+.priority-dots {
+  letter-spacing: 1px;
+}
+
+.priority-dots .filled { color: var(--text); }
+.priority-dots .empty { color: var(--line); }
+
+/* Label Tags */
+.swipe-card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.swipe-label-tag {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  background: var(--card);
+}
+
+/* Blocking Relationship Rows */
+.swipe-meta-blocks {
+  border: 1px solid var(--red);
+  border-radius: var(--radius-md);
+  padding: 0.3rem var(--space-2);
+  margin-top: 0.15rem;
+}
+.swipe-meta-blocks .swipe-card-meta-label { color: var(--red-dim); }
+.swipe-meta-blocks .swipe-card-meta-value { color: var(--red-dim); }
+
+.swipe-meta-blocked {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.3rem var(--space-2);
+  margin-top: 0.15rem;
+}
+.swipe-meta-blocked .swipe-card-meta-label { color: var(--muted); }
+
+.swipe-blocking-issue {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.swipe-blocking-issue {
+  border-bottom: 1px dotted currentColor;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+a.swipe-blocking-issue:hover {
+  opacity: 0.7;
+}
+
+/* Parent/Subtask Relationship Rows */
+.swipe-meta-parent {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.3rem var(--space-2);
+  margin-top: 0.15rem;
+}
+.swipe-meta-parent .swipe-card-meta-label { color: var(--muted); }
+
+.swipe-meta-subtasks {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.3rem var(--space-2);
+  margin-top: 0.15rem;
+}
+.swipe-meta-subtasks .swipe-card-meta-label { color: var(--muted); }
+.swipe-meta-subtasks .swipe-card-meta-value { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem var(--space-2); }
+
+.swipe-relation-issue {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.swipe-relation-issue {
+  border-bottom: 1px dotted currentColor;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+a.swipe-relation-issue:hover {
+  opacity: 0.7;
+}
+
+.swipe-relation-done { color: var(--green); }
+.swipe-relation-in-progress { color: var(--yellow); }
+.swipe-relation-todo { color: var(--muted); }
+.swipe-relation-backlog { color: var(--slate-dim); }
+
+/* Expandable Accordion Sections — grouped into Details / Insights / Work
+   clusters (LIN-1224) so the stack reads as three scannable groups instead of
+   seven identical rows. */
+.swipe-accordion-group {
+  margin-top: var(--space-3);
+}
+
+.swipe-accordion-group:first-of-type {
+  margin-top: var(--space-2);
+}
+
+/* Group micro-label: a quiet uppercase caption over a slightly stronger rule
+   than the inter-row hairlines, so the eye registers the group boundary. */
+.swipe-accordion-group-label {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.swipe-card-accordion {
+  border-top: 1px solid var(--faint);
+}
+
+/* The group label (or the group top, when label-less as on landing) already
+   provides the divider, so the first row in a group drops its own top rule. */
+.swipe-accordion-group > .swipe-card-accordion:first-child,
+.swipe-accordion-group-label + .swipe-card-accordion {
+  border-top: none;
+}
+
+/* Prompts is the primary triage action — the anchor of the Work group. Frame it
+   as a CTA-like panel (bordered, brand-tinted toggle, heavier header) so it is
+   visibly the emphasised row rather than one more identical line. */
+.swipe-card-accordion--primary {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  margin-top: var(--space-2);
+  padding: 0 0.6rem;
+}
+
+.swipe-card-accordion--primary .swipe-accordion-header {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.swipe-card-accordion--primary .swipe-accordion-toggle {
+  color: var(--brand);
+}
+
+.swipe-accordion-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0;
+  cursor: pointer;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 0.15s;
+}
+
+.swipe-accordion-header:hover {
+  color: var(--text);
+}
+
+.swipe-accordion-toggle {
+  font-size: var(--font-size-sm);
+  transition: transform 0.2s;
+}
+
+.swipe-accordion-header.open .swipe-accordion-toggle {
+  transform: rotate(90deg);
+}
+
+.swipe-accordion-body {
+  font-family: var(--font-content);
+  display: none;
+  padding: var(--space-2) 0 var(--space-2h);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+  color: var(--text);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.swipe-accordion-body.open {
+  display: block;
+}
+
+/* Markdown content in accordion */
+.swipe-accordion-body p { margin: 0 0 var(--space-2); }
+.swipe-accordion-body ul,
+.swipe-accordion-body ol { margin: 0 0 var(--space-2); padding-left: var(--space-4); }
+.swipe-accordion-body code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--card);
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--radius-sm);
+}
+.swipe-accordion-body pre {
+  background: var(--card);
+  padding: var(--space-2h);
+  border-radius: 4px;
+  overflow-x: auto;
+  margin: 0 0 var(--space-2);
+}
+.swipe-accordion-body pre code {
+  background: none;
+  padding: 0;
+}
+.swipe-accordion-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Comments */
+.swipe-comments-loading {
+  font-family: var(--font-content);
+  color: var(--muted);
+  font-style: italic;
+  padding: var(--space-2) 0;
+}
+
+.swipe-comment {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--faint);
+}
+
+.swipe-comment:last-child {
+  border-bottom: none;
+}
+
+.swipe-comment-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+  font-family: var(--font-content);
+}
+
+.swipe-comment-body {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+
+/* Counter - dot indicators */
+.swipe-counter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+.swipe-counter-dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.swipe-counter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.swipe-counter-dot.active {
+  background: var(--muted);
+  transform: scale(1.3);
+}
+
+/* LIN-3098 S4b: "run on my machine ›" under the card title */
+.swipe-card-runner {
+  margin: -0.5rem 0 0.6rem;
+}
+
+/* LIN-3968: the runner line's link takes the sentence's size, as on Home (style.css). */
+.swipe-card-runner .opened-task-runner-link {
+  font-size: inherit;
+}
+
+/* Linear Link */
+.swipe-card-link {
+  display: block;
+  margin-top: var(--space-2);
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--faint);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-content);
+}
+
+.swipe-card-link a {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.swipe-card-link a:hover {
+  color: var(--blue);
+}
+
+/* ==========================================================================
+   Prompt Section (rendered inside the fourth card accordion)
+   ========================================================================== */
+
+.swipe-accordion-body .prompt-section {
+  font-family: var(--font-content);
+}
+
+/* Cache hint appended to the closed accordion header */
+.swipe-prompts-cache-hint {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  margin-left: var(--space-1);
+}
+
+/* Prompt Buttons - compact centered row */
+.swipe-prompt-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--space-2) 0 var(--space-1);
+  justify-content: center;
+}
+
+.swipe-prompt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.75rem;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+}
+
+.swipe-prompt-btn:hover {
+  background: var(--card);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.swipe-prompt-btn:active {
+  background: var(--card);
+}
+
+.swipe-prompt-btn.active {
+  border-color: var(--brand-dim);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  color: var(--brand-dim);
+}
+
+.swipe-prompt-btn.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.swipe-prompt-btn-more {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.swipe-prompt-btn.custom-prompt-btn {
+  border-style: dashed;
+}
+
+/* More prompts (hidden by default) */
+.swipe-more-prompts {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-2);
+  justify-content: center;
+}
+
+.swipe-more-prompts.visible {
+  display: flex;
+}
+
+.swipe-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-left: auto;
+}
+
+.swipe-prompt-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Inline dispatch options panel revealed by the "Dispatch ▾" trigger. Hidden
+   via the global .hidden class; when shown it lays its targets out in a row. */
+.swipe-prompt-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+/* LIN-525 #1: driven by the body attribute (see style.css), not a per-button class. */
+body[data-proxy-active="true"] .prompt-section .prompt-proxy-toggle {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  color: var(--brand-dim);
+  border-color: var(--brand-dim);
+}
+
+.swipe-prompt-text p { margin: 0 0 var(--space-2); }
+.swipe-prompt-text ul,
+.swipe-prompt-text ol { margin: 0 0 var(--space-2); padding-left: var(--space-4); }
+.swipe-prompt-text code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--card);
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--radius-sm);
+}
+.swipe-prompt-text pre {
+  background: var(--card);
+  padding: var(--space-2h);
+  border-radius: 4px;
+  overflow-x: auto;
+}
+.swipe-prompt-text pre code {
+  background: none;
+  padding: 0;
+}
+
+/* Copy / download feedback */
+.swipe-prompt-copy.copied,
+.swipe-prompt-download.copied {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+/* Reasoning toggle (inside prompt section) */
+.prompt-section .swipe-reasoning-toggle {
+  padding: 0.4rem 0;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font-content);
+  border-bottom: 1px solid var(--faint);
+  user-select: none;
+}
+.prompt-section .swipe-reasoning-toggle:hover {
+  color: var(--text);
+}
+
+/* Reasoning content (collapsible) */
+.prompt-section .swipe-reasoning-content {
+  padding: 0.4rem 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--muted);
+  border-bottom: 1px solid var(--faint);
+  max-height: 300px;
+  overflow-y: auto;
+}
+.swipe-reasoning-content.hidden { display: none; }
+.swipe-reasoning-toggle.hidden { display: none; }
+.swipe-reasoning-content p { margin: 0 0 0.4rem; }
+.swipe-reasoning-content ul,
+.swipe-reasoning-content ol { margin: 0 0 0.4rem; padding-left: var(--space-4); }
+.swipe-reasoning-content code {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  background: var(--card);
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--radius-sm);
+}
+
+/* LIN-2944 P3: plain-words proxy label + "what's this?" FAQ disclosure, next to
+   the +proxy toggle. F8 palette only (--blue / --green-dim / --amber-dim). */
+.opened-task-proxy {
+  display: inline-block;
+  margin-left: var(--space-1);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+.opened-task-proxy-label {
+  cursor: pointer;
+  color: var(--brand-dim);
+  list-style: none;
+}
+
+.opened-task-proxy-label::-webkit-details-marker {
+  display: none;
+}
+
+.opened-task-proxy-label::after {
+  content: " \203A";
+}
+
+.opened-task-proxy[open] .opened-task-proxy-label::after {
+  content: "";
+}
+
+.opened-task-proxy-faq {
+  position: absolute;
+  z-index: 5;
+  max-width: 34ch;
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--green-dim);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.opened-task-proxy-faq p {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.opened-task-proxy-faq p:last-child {
+  margin-bottom: 0;
+}
+
+.opened-task-proxy-faq strong {
+  color: var(--green-dim);
+}
+
+.opened-task-proxy-faq a {
+  color: var(--brand-dim);
+}
+
+/* LIN-4115: Home's halt banner, above the onboarding hint (its wording is built in lib/render.js).
+   Theme tokens only (--card, --line, --text, --amber-dim), so dark mode needs no extra rule. */
+.home-halt-banner {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--amber-dim);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* LIN-2944 P3: Home's one-line onboarding hint replaces the top-task mark when
+   only starter-seed rows remain. F8 palette only (--green-dim). */
+.home-onboarding-hint {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--green-dim);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+/* LIN-4120: Home's one link to the backlog page, in the place the project sections were. */
+.home-backlog {
+  margin: var(--space-3) 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+.home-backlog a {
+  color: var(--brand);
+}
+
+/* LIN-4707: a Home region the fill replaces whole (lib/render.js). Its wrapper takes no box, so what it holds lays out as
+   it did before the wrapper. */
+.home-region {
+  display: contents;
+}
+
+/* LIN-4707: the shell's slot for the tracker-drawn sections, until the fill lands. */
+.home-fill {
+  margin: var(--space-3) 0;
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+.home-fill p {
+  margin: 0;
+}
+
+.home-fill a {
+  color: var(--brand);
+}
+
+/* Edit slot (hidden on Swipe until P1 supplies editUrl). */
+.swipe-prompt-edit {
+  margin-left: auto;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+.swipe-prompt-edit:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+/* The ticket asks for a PROMINENT copy in the action cluster. */
+.swipe-prompt-actions .swipe-prompt-copy {
+  padding: 0.3rem 0.6rem;
+  border-color: var(--brand-dim);
+  color: var(--brand-dim);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.swipe-prompt-actions .swipe-prompt-copy.copied {
+  background: var(--card);
+  border-color: var(--green-dim);
+  color: var(--green-dim);
+}
+
+/* ==========================================================================
+   Responsive - Desktop
+   ========================================================================== */
+
+@media (min-width: 641px) {
+  .swipe-page {
+    padding-bottom: 3rem;
+  }
+
+  .swipe-card-inner {
+    padding: 1.25rem var(--space-4) var(--space-4);
+  }
+
+  .swipe-card-title {
+    font-size: var(--font-size-lg);
+  }
+}
+
+/* Wide desktop — intentional two-pane composition (LIN-1224).
+   The mobile form is a single ~520px column; on a 1280px canvas that left the
+   card floating in a void with vast dead margins. At >=900px the page becomes a
+   framed grid: a left control column (filter + prev/next) beside the card
+   stage, in a bounded panel. Nothing here touches the mobile layout —
+   below 900px the page stays the original single column. LIN-4564: the title
+   left the panel for the frame's h1 above it, so the column starts at the filter. */
+@media (min-width: 900px) {
+  .swipe-page {
+    display: grid;
+    grid-template-columns: minmax(220px, 300px) minmax(0, 560px);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "rail-filter stage"
+      "rail-nav    stage"
+      "rail-fill   stage";
+    column-gap: var(--space-5);
+    align-items: start;
+    justify-content: start;
+    max-width: 960px;
+    padding: var(--space-4) var(--space-5) 3rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+  }
+
+  /* Card stage sits on the framed panel; the raised card + its shadow now read
+     against a surface instead of empty page. */
+  .theme-dark .swipe-page {
+    background: var(--bg);
+  }
+
+  .swipe-filter-bar { grid-area: rail-filter; }
+  .swipe-nav-row { grid-area: rail-nav; }
+  .swipe-card-area { grid-area: stage; }
+
+  .swipe-filter-bar {
+    margin-bottom: 0;
+  }
+
+  /* Navigation cluster: a labelled control block at the foot of the rail,
+     separated from the filter by a hairline so it reads as its own affordance. */
+  .swipe-nav-row {
+    justify-content: flex-start;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* ==========================================================================
+   Responsive - Small Phones
+   ========================================================================== */
+
+@media (max-width: 400px) {
+  .swipe-page {
+    padding-bottom: var(--space-4);
+  }
+
+  .swipe-card-inner {
+    padding: var(--space-2h) var(--space-3) var(--space-3);
+  }
+
+  .swipe-card-title {
+  }
+
+  .swipe-prompt-btn {
+    padding: 0.4rem 0.6rem;
+    min-height: 32px;
+  }
+
+  .swipe-arrow {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* =============================================================================
+   Dispatched Sessions accordion
+   ============================================================================= */
+
+.swipe-sessions-count {
+  color: var(--muted);
+  font-size: var(--font-size-base);
+}
+

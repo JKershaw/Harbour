@@ -1,0 +1,66 @@
+# Agent API (proxy)
+
+Area notes for `agent-api` in the registry. Format and rules: README.md.
+
+## Lessons
+
+- `proxyLimiter` (`routes/proxy.js`) runs before auth: its key trusts a bearer only once auth
+  or the boot seed proved it (`provenCredentials`), or junk bearers get fresh buckets and
+  floods reach the token store (LIN-4378). Its numbers are in `lib/proxy-rate-limits.js`, which
+  agent text imports; token validity is `rejectionOf` in `lib/proxy-tokens.js` (LIN-4656).
+  Limiters skip under `NODE_ENV=test`; `tests/unit/lin-4378-proxy-limiter-per-credential.test.js` flips it off.
+- `revokeToken` (`lib/proxy-tokens.js`) deletes a token's whole lineage: no cleanup may drop a root while
+  a child lives. A refused exchange has one 401 body; the workspace log holds no address (LIN-4689).
+- A recommend surface must not offer what the verb refuses: a recommend-and-dispatch rule
+  goes in `CODE_ROUTES` (`lib/code-routes.js`, iterated by `codeRouteOf` in `lib/openrouter.js`),
+  which GET /recommend (`routes/proxy-compute.js`) and the task page reach; a descent-arm check (`lib/dispatch-entrance.js`) covers one
+  surface, without run facts. A caller's bypass rides the call options (`skipLiveWait`),
+  never the recommendation context (LIN-4392).
+- `/cost/:identifier` (`routes/proxy-compute.js`) is pinned by frozen baselines. A window or shape change
+  moves `tests/fixtures/cost-replay/expected-changes.json` (W9 checks paths, not values: pin moved values in
+  `tests/unit/cost-read.test.js`), `tests/fixtures/cost-replay/goldens-lin4197.json` (header says why; recorder
+  `tests/fixtures/cost-replay/record-lin4197.mjs`). `tests/fixtures/cost-replay/goldens.json` stays the baseline: re-recording it erases the change list (LIN-4404).
+- A format check on an optional create or PATCH field refuses (400), never gates `present`: as a
+  gate the write succeeded without it (a Jira key in `parentId` vanished). Check presence, then the writable contract, then the format (`routes/proxy-writes.js`, LIN-4451, LIN-4452).
+- A typed error reaches a caller only if every route catching it maps it, by class before message
+  test: `refs`/`partial` in the proxy write `SPEC`, each session or feedback catch by hand (LIN-4452: 500s), `openRouterFailureOf` in `lib/openrouter-error.js` (a 401 read as `404 Issue not found`, LIN-4615). Pin it at the route
+  (`routes/proxy-writes.js`; `tests/unit/lin-4452-create-lane-envelope.test.js`, `tests/unit/lin-4615-openrouter-error-class.test.js`).
+- Every proxy write mount names its operation: `requireWriteScope('<op>')` for a readWrite route,
+  `requireStageWrite('<op>')` for a grant-gated one, with `<op>` in `STAGE_WRITE_OPS`
+  (`lib/stage-writes.js`; gate: `lib/stage-write-gate.js`). A stamped token is refused any
+  operation its allowance omits: an unnamed route is silently refused to a reading
+  stage, an unknown name throws at mount. A new write route adds its operation
+  to that list and a row to `CENSUS` in `tests/unit/lin-4468-stage-write-allowance.test.js`
+  (LIN-4468); a ticket write also gives its `tie`. Agent text names an allowance, never
+  its operations: a prose list beside `TICKET_BOUND_OPS` was a second spelling (LIN-4673).
+- A token minted for a stage carries its `writes` and ticket, or has a reason not to. Pass both into
+  the mint helpers (`lib/proxy-preamble.js`), or read them from the row (`lib/item-stage-stamp.js`).
+  A wake, immediate or held, takes its parent session's stamp, not the reporter's
+  row (`stampForWakeParent`; a held release reads the producing build's id from the store). A mint
+  with neither is unrestricted: right only for a person's own or `custom` mint, listed in
+  `tests/unit/dispatch-entrance-mint-sweep.test.js` (LIN-4468). Not a Copy, which leaves the person's
+  hands: its `work` token is bound to its ticket (`copyMintOptions`, LIN-4673).
+- A proxy token records its `origin` and, for a dispatch token, its `passId`, set at mint and copied once by the
+  exchange (LIN-4492). A person's mint goes through `personMint()` (`lib/stage-writes.js`), which the census pins to the tokens
+  page and test seams; a bare `origin: 'person'` is ignored. Find every mint by its call (`tests/unit/lin-4492-mint-census.test.js`):
+  a helper-name search misses a bare `createToken` (LIN-4468). Who made a key is `madeByOf` (`lib/settings-keys.js`):
+  origin and shape, not grants (LIN-4699). Key-making text names `NEW_KEY_PLACE` (`lib/key-words.js`). An owner's runner or agent grant copy is a `person`
+  credential acting as the owner: filed `person:<owner>`, comments the owner's findings (LIN-4548). `writerOf`
+  (`lib/run-lineage.js`) is the records routes' pure refusal check (`routes/proxy-records.js`, LIN-4493); a refusal names its
+  reason (403).
+- The dispatch factory allocates a row's id before finalizing its prompt (LIN-4492, `lib/dispatch-factory.js`); its prompt and
+  credentials name it. `addItem` takes it only as its trusted third argument, never from a body.
+- A new proxy route file adds a row per registration to `tests/unit/proxy-endpoint-inventory-witness.test.js` (LIN-4493).
+- A dispatch credential files records only if its row names a run: every finalizer passes the factory's `passId`
+  to its mint (`routes/workspace-api-feedback.js` dropped it until LIN-4531;
+  `startsRunRow`, `lib/run-identity.js`). Every `passIdFor` caller passes `followUpTo`, or a
+  kickoff's follow-up reads as its own run.
+- Records reads log the asker via `proxyAskerOf` (`lib/stage-writes.js`). The brief logs carried ids under a run only
+  on its own task: a run's end ends them (LIN-4536).
+- Who a credential speaks for is `personOfCredential` (`lib/run-lineage.js`), never a route's own origin test: a
+  comment's `by` (`lib/harbour-comment-post.js`), a kickoff goal's label (`goalFromOfRequest`, LIN-4780).
+  `proxyAskerOf` is a known copy (LIN-4548).
+- A GET returning tracker text uses `withUntrustedText` (raw bytes: a header), or
+  `tests/unit/lin-4680-untrusted-text-census.test.js` fails (LIN-4680).
+- Simple Dispatcher's key is `isSimpleDispatcherKey` (`lib/proxy-scopes.js`), not its label; a row's mint checks
+  the taker by key id (`readTakenForUsage`, LIN-4589).

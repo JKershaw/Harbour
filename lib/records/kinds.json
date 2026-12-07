@@ -1,0 +1,186 @@
+{
+  "_about": "LIN-4493 (layer slice 1). The record shape, written once: every kind's fields, starting state and ends (layer design §3.2), the outcome sets (§3.2), the link types (§3.1), and the ends that name a record that takes over (§3.3), plus the text limits (LIN-4530). Pure data: check.js, views.js and brief.js read it, and nothing else spells a kind out. LIN-4550: a question's `dismissed` end is a person's alone (check.js dismissedWriterProblems); an agent takes its own question back as `withdrawn`. Field types: string, number, list (of strings), scope (a task id or 'project').",
+  "kinds": {
+    "task": {
+      "fields": {
+        "asked": "string",
+        "done-when": "string",
+        "ref": "string"
+      },
+      "start": "open",
+      "ends": [
+        "done",
+        "declined"
+      ]
+    },
+    "plan": {
+      "fields": {
+        "says": "string",
+        "order": "number"
+      },
+      "start": "kept",
+      "ends": [
+        "superseded"
+      ]
+    },
+    "finding": {
+      "fields": {
+        "says": "string",
+        "how": "string"
+      },
+      "start": "open",
+      "ends": [
+        "done",
+        "declined",
+        "handed-on"
+      ],
+      "needsTo": true
+    },
+    "question": {
+      "fields": {
+        "short": "string",
+        "asks": "string",
+        "options": "list",
+        "recommended": "string",
+        "if-unanswered": "string"
+      },
+      "start": "open",
+      "ends": [
+        "answered",
+        "withdrawn",
+        "dismissed",
+        "handed-on"
+      ],
+      "needsTo": true
+    },
+    "decision": {
+      "fields": {
+        "answer": "string",
+        "words": "string",
+        "why": "string",
+        "scope": "scope"
+      },
+      "start": "stands",
+      "ends": [
+        "superseded",
+        "withdrawn"
+      ]
+    },
+    "verdict": {
+      "fields": {
+        "judgement": "string",
+        "outcome": "string",
+        "reasoning": "string",
+        "differed": "string",
+        "disposition": "string"
+      },
+      "start": "stands",
+      "ends": [
+        "superseded",
+        "withdrawn"
+      ],
+      "needsOn": true
+    },
+    "lesson": {
+      "fields": {
+        "says": "string"
+      },
+      "start": "holds",
+      "ends": [
+        "superseded",
+        "disproved"
+      ]
+    },
+    "change": {
+      "fields": {
+        "ref": "string",
+        "head": "string"
+      },
+      "start": "open",
+      "ends": [
+        "merged",
+        "abandoned"
+      ]
+    },
+    "run": {
+      "fields": {
+        "stage": "string",
+        "account": "string"
+      },
+      "start": "open",
+      "ends": [
+        "done",
+        "failed",
+        "aborted"
+      ],
+      "harbourOnly": true
+    }
+  },
+  "limits": {
+    "_about": "LIN-4530 (LIN-4529 plan D1). The most characters a text field may hold, by kind and field. A longer value is refused with this limit named; it is never truncated. LIN-4550: a question's `short` is its one-line question, one sentence the cards lead with.",
+    "decision": {
+      "answer": 10000,
+      "words": 10000
+    },
+    "question": {
+      "short": 200
+    }
+  },
+  "outcomes": {
+    "plan-review": [
+      "approve",
+      "request-changes",
+      "needs-discussion"
+    ],
+    "review": [
+      "approve",
+      "request-changes",
+      "needs-discussion"
+    ],
+    "blind-read": [
+      "better",
+      "same",
+      "worse"
+    ],
+    "adversarial-read": [
+      "agree",
+      "disagree"
+    ]
+  },
+  "links": {
+    "about": {
+      "list": true
+    },
+    "on": {
+      "list": true,
+      "versioned": true
+    },
+    "answers": {
+      "from": "decision",
+      "target": "question"
+    },
+    "piece": {
+      "from": "task",
+      "target": "plan"
+    }
+  },
+  "takeover": [
+    "handed-on",
+    "superseded"
+  ],
+  "staleEnds": [
+    "superseded",
+    "withdrawn",
+    "dismissed",
+    "abandoned",
+    "disproved"
+  ],
+  "addressees": {
+    "project": "project",
+    "leftover": "leftover"
+  },
+  "addressee_notes": {
+    "project": "whoever works in this project next; the backlog reads it",
+    "leftover": "the leftover step of the task (a stage kind is named by STAGE_KINDS, not here)"
+  }
+}

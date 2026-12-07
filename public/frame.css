@@ -1,0 +1,575 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* =============================================================================
+   The page frame (LIN-4342, piece 1: LIN-4562)
+   =============================================================================
+   The rail, the phone band, <main> with one left edge, the footer, and the public band, drawn by
+   lib/components/frame.js. Loaded last on every framed page, after the page's own sheets.
+
+   - Desktop: the rail is a sticky column at the left; the page sits beside it.
+   - Below 760px (the width Settings' area list already switches at; the written list in
+     docs/architecture/ui-pieces.md allows no new width): the rail is a drawer behind ☰ and the top of the page
+     is one band. Nothing is set smaller than on desktop: no phone rule here sets a font-size.
+   - Sizes are the --font-size-* tokens only. Mono only for machine facts (a task's identifier on search).
+   - --nav-sticky-h stays defined for page-level fixed controls and tests/fixed-overlay-sweep.js: on a framed
+     page it is the band's height on a phone and 0 on desktop (there is no sticky header to clear there).
+   ========================================================================== */
+
+:root:has(> body.frame-body) {
+  --frame-rail-w: 15rem;
+  --frame-band-h: 3.25rem;
+  --nav-sticky-min: 0px;
+  --nav-bar-h: 0px;
+}
+
+body.frame-body {
+  padding: 0;
+  margin: 0;
+  max-width: none;
+}
+
+/* The skip link: the first Tab stop on every page, shown when focused, landing in <main>. */
+.frame-skip {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: var(--z-overlay);
+  padding: var(--space-2) var(--space-3);
+  background: var(--raised);
+  color: var(--brand-dim);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  transform: translateY(-300%);
+}
+
+.frame-skip:focus {
+  transform: none;
+}
+
+.frame {
+  display: grid;
+  grid-template-columns: var(--frame-rail-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.frame-page {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* One left edge, one width, one space above the heading, on every page. */
+.frame-main {
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 120ch;
+  padding: var(--space-5);
+}
+
+.frame-main:focus {
+  outline: none;
+}
+
+.frame-head {
+  margin-bottom: var(--space-4);
+}
+
+.frame-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+  position: relative;
+}
+
+/* ---- The rail ------------------------------------------------------------ */
+
+.frame-rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  background: var(--card);
+  border-right: 1px solid var(--line);
+}
+
+.frame-rail__top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wordmark-rail {
+  font-size: var(--font-size-lg);
+  padding: var(--space-1) var(--space-2);
+}
+
+.frame-rail__group-title {
+  display: block;
+  padding: 0 var(--space-2);
+  margin-bottom: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.frame-rail__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frame-rail__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.frame-rail__item,
+.frame-rail__setup-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.frame-rail__item:hover,
+.frame-rail__setup-item:hover {
+  background: var(--card-h);
+}
+
+/* A Set up link (LIN-4697) is an item whose word on what it is for sits under its label: beside it, at the rail's 15rem,
+   the label wrapped ("Taking / work"). */
+.frame-rail__setup-item {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+}
+
+/* Where you are, marked once: the page itself, or the place it was reached from. */
+.frame-rail__item[aria-current] {
+  background: var(--teal-soft);
+  color: var(--brand-dim);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.frame-rail__foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.frame-rail__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.frame-rail__feedback {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.frame-rail__feedback:hover:not(:disabled) {
+  color: var(--brand-dim);
+}
+
+/* A count: what is waiting on you beside Home (and in the band), what is queued on Dispatch. A Set up link's word on what
+   it is for (LIN-4697) is drawn by the same rule. */
+.frame-count,
+.frame-rail__hint {
+  flex: none;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.frame-count--needs-you:hover {
+  text-decoration: underline;
+}
+
+/* ---- The workspace menu: switch and add ----------------------------------- */
+
+.frame-workspace {
+  position: relative;
+}
+
+.frame-workspace__toggle {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.frame-workspace__label {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.frame-workspace__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* LIN-4701: who is signed in, under the workspace button; it opens the account page. */
+.frame-workspace__who {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.frame-workspace__email {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+/* LIN-4759: the account link's text when the account has no email. */
+.frame-workspace__account {
+  font-size: var(--font-size-sm);
+}
+
+.frame-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  z-index: var(--z-overlay);
+  padding: var(--space-1);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.frame-menu[hidden] {
+  display: none;
+}
+
+.frame-menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.frame-menu__list + .frame-menu__list {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
+}
+
+.frame-menu__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.frame-menu__row:hover {
+  background: var(--card-h);
+}
+
+.frame-menu__add {
+  color: var(--brand-dim);
+}
+
+.frame-menu__mark {
+  color: var(--muted);
+}
+
+/* ---- Search ---------------------------------------------------------------- */
+
+/* The rail's field, and Home's band field (LIN-4650), whose body is the one text control (style.css, `.token-label-input`);
+   here only its width. The search page's own field is sized in public/search.css. */
+.frame-search__input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* ---- The footer: the same on every page ------------------------------------- */
+
+.frame-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.frame-footer__link,
+.frame-footer__stamp a {
+  color: var(--muted);
+}
+
+.frame-footer__link:hover {
+  color: var(--brand-dim);
+}
+
+/* ---- The phone band (shown below 760px) and the public band ----------------- */
+
+.frame-band {
+  display: none;
+}
+
+/* `header:not(.page-header)` in public/style.css (from before the frame) matches the band's <header>: its margin-bottom
+   opened a 2rem gap under the band (the rest of LIN-4631) and its text-align centred the page name. Both are opted out
+   here: `header.frame-band` matches that rule's specificity (a bare `.frame-band` loses to it) and this sheet loads
+   after style.css. The page name's centring is its own rule (.frame-band__name, below). */
+header.frame-band {
+  margin: 0;
+  text-align: left;
+}
+
+.frame--public {
+  grid-template-columns: minmax(0, 1fr);
+  /* The band keeps its own height and the page takes the rest, so a short page's spare height does not
+     split between them (LIN-4567: the band was ~320px tall on /t/not-a-token). */
+  grid-template-rows: auto 1fr;
+}
+
+/* Still matched by `header:not(.page-header)` in public/style.css: its text-align: center and margin-bottom apply here,
+   as LIN-4567 measured this band. The phone band opts out (`header.frame-band` above, LIN-4631). */
+.frame-public {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.frame-public__back {
+  margin-bottom: 0;
+}
+
+.frame-public__actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.frame-public__action {
+  color: var(--brand-dim);
+  font-weight: 600;
+}
+
+/* LIN-4701: the public band's "who and where" (signed in): the email and the active workspace, quiet beside the actions. */
+.frame-who {
+  align-self: center;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.frame-who__email {
+  font-family: var(--font-structural);
+}
+
+/* The phone band's workspace (LIN-4701); the band is hidden on desktop, where the rail names it. */
+.frame-band__where {
+  display: none;
+}
+
+/* A preview's "+ Local workspace" (LIN-4564, navbar.js renderPreviewSignIn): a form's button that reads as the band's
+   other actions. */
+.frame-public__form {
+  margin: 0;
+}
+
+.frame-public__button {
+  padding: 0;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+/* The band's Search link and Home's band field (LIN-4650) swap by `hidden`, which a phone display rule would otherwise beat. */
+.frame-scrim[hidden],
+.frame-band__find[hidden],
+.frame-band__search[hidden] {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  :root:has(> body.frame-body:not(.frame-body--public)) {
+    --nav-bar-h: var(--frame-band-h);
+  }
+
+  /* One column: the band, then the page (the rail is a fixed drawer and the scrim is fixed or hidden, so neither takes a
+     row). The band's row keeps the band's height and the page's row takes the rest: with implicit auto rows, a short
+     page's spare height split between them and the page sat half way down the screen (LIN-4631, as the public frame's
+     LIN-4567). Phone only: on desktop the rail and the page share one row. */
+  .frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .frame-band {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    height: var(--frame-band-h);
+    padding: 0 var(--space-3);
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .frame-band__menu {
+    flex: none;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    background: none;
+    border: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--font-size-lg);
+    cursor: pointer;
+  }
+
+  .frame-band__name {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  .frame-band__search {
+    flex: none;
+    color: var(--brand-dim);
+  }
+
+  /* LIN-4701: where you are, after the page's name, cut short before it can push Search off the one row. */
+  .frame-band__where {
+    display: inline;
+    flex: 0 1 auto;
+    max-width: 35%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+  }
+
+  /* LIN-4650: Home's band field, opened by Search (public/home-filter.js). It is the rail field's control
+     (`.frame-search__input`) and takes the page name's room, so the band keeps its one row at 390px. */
+  .frame-band--finding .frame-band__name,
+  .frame-band--finding .frame-band__where {
+    display: none;
+  }
+
+  .frame-band__find {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* The drawer: off screen and out of the Tab order until ☰ opens it. */
+  .frame-rail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: var(--z-overlay);
+    width: min(85vw, 20rem);
+    height: auto;
+    transform: translateX(-100%);
+    visibility: hidden;
+    /* Closing: slide out, then leave the Tab order. Opening (below): visible at once, so focus can move in. */
+    transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  .frame-body.frame-drawer-open .frame-rail {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease, visibility 0s linear 0s;
+  }
+
+  .frame-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-sticky);
+    background: rgba(0, 0, 0, 0.35);
+  }
+
+  .frame-rail__item,
+  .frame-rail__setup-item {
+    min-height: 2.75rem;
+  }
+
+  /* LIN-4563: the phone gutter is the page's old one (--space-2h at 390, style.css "Small phones"), so the content keeps
+     the width it was measured at: Home's opened task holds at least 340px at 390 (LIN-4010). Main and footer share it,
+     so the page keeps one left edge. */
+  .frame-main,
+  .frame-footer {
+    padding: var(--space-2h);
+  }
+
+  .frame-public {
+    padding: var(--space-3);
+  }
+  /* A public band's actions (Sign in, a preview's sign-in path) are tap targets: 44px tall on a phone (LIN-2210, carried
+     over from the old bar's landing CTAs by LIN-4564). */
+  .frame-public__action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}

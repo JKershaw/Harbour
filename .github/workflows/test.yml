@@ -1,0 +1,240 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Which machine runs CI (LIN-4744): every job in every workflow says
+# `runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}`. With the repo variable
+# CI_RUNS_ON unset, jobs run on GitHub's machines; set to `harbour-ci`, they
+# run on the self-hosted Actions runners (Linux, in a VM on John's Mac:
+# docs/runbooks/actions-runner.md). Delete the variable to go back.
+# tests/unit/ci-workflow.test.js fails on any job that names its own machine.
+# Never register a self-hosted runner while the repo is public.
+
+jobs:
+  # The two unit arms run side by side (LIN-4441): one job each, so a PR's run
+  # waits for the slower arm, not for the two passes one after the other. Each
+  # arm keeps its own environment (below), and each has its own Mongo service.
+  # Both services share one image and tunable; the workflow test in
+  # tests/unit/ci-workflow.test.js checks that they match.
+  unit:
+    name: Unit tests
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    # Real-MongoDB smoke/concurrency coverage (LIN-1337, tests/unit/mongo-smoke.test.js)
+    # needs a real server — MangoDB never throws on a duplicate _id and its
+    # in-process mutex makes concurrent writers serialize for free, so it can't
+    # prove the properties that file exists to prove. A service container keeps
+    # the "PR runs need no repo secrets" property (8c405f0): no hosted cluster,
+    # no credentials, just a localhost port the service publishes.
+    services:
+      mongodb:
+        # LIN-3693: mongo 8.x refuses to start on kernel 6.19 to 7.0.13
+        # (SERVER-121912), and the machine CI runs on may be any kernel
+        # (GitHub's fleet is mixed, 6.8 / 6.17 / 7.0.0; the self-hosted VM has
+        # its own). The `Runner kernel` step prints it.
+        # Measured on 7.0.0: with glibc.pthread.rseq=1 the refused 8.x images
+        # start and take load; rseq=0 doesn't help (probe run 39302841645,
+        # PR #1991). Pinned to production's 8.0.32, so the pin must move with
+        # production. Don't drop the env. The unit-proxy job below carries the
+        # same pin: move both together.
+        image: mongo:8.0.32
+        env:
+          GLIBC_TUNABLES: glibc.pthread.rseq=1
+        # Container port only: Docker picks a free host port and the test
+        # step reads it from job.services (LIN-4744). Two unit jobs may share
+        # one machine (self-hosted runners in one VM), so neither may claim
+        # the host's 27017.
+        ports:
+          - 27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner kernel
+        run: uname -r
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # LIN-1880: runs the unit suite under a socket-level watcher, and fails if
+      # any test opens a non-loopback socket. The property is worthless
+      # unenforced: the unit suite reached api.linear.app on every run for
+      # months while two other instruments reported clean.
+      # LIN-2369: this arm runs WITH dummy OpenRouter credentials present, so
+      # the suite must give the same result as the keyless proxy arm in the
+      # unit-proxy job. The runner blanks both keys (scripts/run-unit-tests.mjs
+      # unitTestEnv), so this proves the blanking holds: remove it and the
+      # offending files reach openrouter.ai here and the arm goes red. It does
+      # not prove each file tolerates a key reaching it. The value is
+      # deliberately not shaped like an OpenRouter key, so the secret scan does
+      # not flag this file.
+      - name: Run unit tests (hermetic — no live network, dummy OpenRouter keys set)
+        run: npm run test:hermetic:keyed
+        env:
+          CI: true
+          MONGODB_TEST_URI: mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}
+
+  # The proxy arm (LIN-4441: split out of `unit` so it runs beside it). It alone
+  # has the OpenRouter keys absent and the proxy env set, and the clock shifted
+  # +400 days, so a unit test that pins a fixture date and reads the wall clock
+  # goes red in the PR that introduces it, not on main after the date passes
+  # (LIN-3949: LIN-1535, LIN-2732, settings-keys). The keyed arm above stays on
+  # the real clock, so a failure in one arm and not the other names the cause:
+  # clock rot or a real bug. Local run: npm run test:clock-shift.
+  #
+  # The acceptance criteria name BOTH arms: the escape count must be zero with
+  # proxy env set as well as unset. Since LIN-2992 the watcher also counts a
+  # connect to the configured HTTPS_PROXY/HTTP_PROXY endpoint as an escape, even
+  # on loopback, so a proxy-aware client reaching for the network shows up here
+  # rather than reading as a local server.
+  unit-proxy:
+    name: Unit tests (proxy, clock +400d)
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    services:
+      mongodb:
+        # Same image and tunable as the `unit` job's service (LIN-3693): the pin
+        # moves with production for both services, and tests/unit/ci-workflow.test.js
+        # fails if the two drift apart.
+        image: mongo:8.0.32
+        env:
+          GLIBC_TUNABLES: glibc.pthread.rseq=1
+        # Container port only: Docker picks a free host port and the test
+        # step reads it from job.services (LIN-4744). Two unit jobs may share
+        # one machine (self-hosted runners in one VM), so neither may claim
+        # the host's 27017.
+        ports:
+          - 27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Runner kernel
+        run: uname -r
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests (hermetic, proxy env set)
+        run: npm run test:hermetic:proxy
+        env:
+          CI: true
+          MONGODB_TEST_URI: mongodb://localhost:${{ job.services.mongodb.ports['27017'] }}
+          CLOCK_SHIFT_DAYS: 400
+
+  e2e:
+    name: E2E shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    # Official Playwright image ships chromium + system deps preinstalled at
+    # a version matching the Playwright npm package. Keep this tag in sync
+    # with the "playwright" / "@playwright/test" version in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify Playwright version matches container
+        run: |
+          EXPECTED=1.57.0
+          ACTUAL=$(node -p "require('@playwright/test/package.json').version")
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::Playwright version mismatch: container has v$EXPECTED but package.json resolves to v$ACTUAL."
+            echo "Update the container image tag in .github/workflows/test.yml and the pinned version in package.json together."
+            exit 1
+          fi
+
+      - name: Run E2E tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+        run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          SESSION_SECRET: test-secret-for-ci
+
+      # Failure only, and bounded (LIN-4744): a private repo's artifact storage
+      # is capped (500 MB on Free), so the three servers' data dirs stay out
+      # and a report lives two days. What is left is each failed test's trace
+      # (taken on its first retry) and error context.
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-shard-${{ matrix.shard }}
+          path: |
+            test-results/
+            !test-results/*-e2e-data/
+          retention-days: 2
+          if-no-files-found: ignore
+
+  secret-scan:
+    name: Secret scan (source)
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run secret scan over source
+        run: npm run secret-scan
+
+  # Single stable check that aggregates all test jobs above. The e2e job names
+  # are dynamic (they embed the shard index), which makes them awkward to pin
+  # as required status checks. Require this job instead: it's one fixed name
+  # that only passes when every unit and e2e job passes, so it's the right
+  # gate for branch protection / automated merges.
+  ci-success:
+    name: CI success
+    if: always()
+    # Every job above except this one is listed here, in `needs`, in the shell
+    # condition and in the failure message. tests/unit/ci-workflow.test.js fails
+    # when one is missing, so a new job cannot silently stop blocking merges.
+    needs: [unit, unit-proxy, e2e, secret-scan]
+    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}
+    steps:
+      - name: Verify all test jobs passed
+        run: |
+          if [ "${{ needs.unit.result }}" != "success" ] || [ "${{ needs.unit-proxy.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ] || [ "${{ needs.secret-scan.result }}" != "success" ]; then
+            echo "::error::One or more test jobs failed (unit=${{ needs.unit.result }}, unit-proxy=${{ needs.unit-proxy.result }}, e2e=${{ needs.e2e.result }}, secret-scan=${{ needs.secret-scan.result }})."
+            exit 1
+          fi
+          echo "All test jobs passed."

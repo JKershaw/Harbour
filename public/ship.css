@@ -1,0 +1,578 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* ==========================================================================
+   Ship Page — Radial view
+   ========================================================================== */
+
+/* LIN-4564: the page sits in the frame (lib/components/frame.js): the rail beside it at 1280, the band above it on a
+   phone, the h1 and the footer around it. The canvas owns its own scroll and fills the viewport below where it starts
+   (--ship-top, measured at runtime by ship.js measureCanvasOffset; LIN-1221 F2 measured the old bar's bottom edge, which
+   is gone). The page itself scrolls only by the footer's height, so the footer, the same on every page, stays
+   reachable. The fixed controls clear the chrome by the same measurement (--ship-top above, --ship-left beside). The
+   canvas takes the page's full width: only the frame's reading-width cap is lifted, its left edge stays. The `56px`
+   / `0px` fallbacks only apply before ship.js runs. */
+.frame-main:has(> .ship-page) {
+  max-width: none;
+}
+
+.ship-page {
+  position: relative;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  cursor: grab;
+  height: calc(100vh - var(--ship-top, 56px));
+  background: var(--bg);
+}
+
+.ship-page:active {
+  cursor: grabbing;
+}
+
+/* While drag-panning, hold the grabbing cursor and suppress text selection so
+   the drag reads as a pan, not a selection. */
+.ship-page.ship-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Canvas — radial coord space, larger than viewport so user can scroll around
+   ========================================================================== */
+
+/* Stage owns the scrollable footprint (sized to canvas × zoom by client JS);
+   it is the element the page scrolls over. */
+.ship-stage {
+  position: relative;
+  margin: 0 auto;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.ship-canvas {
+  position: relative;
+  /* Sized by client JS based on outermost ring + buffer. Zoom is applied as a
+     transform from the top-left so stage coordinates and scroll math line up. */
+  transform-origin: 0 0;
+}
+
+/* ==========================================================================
+   Ship — central rectangle holding in-progress items.
+   Max 2 cards wide, grows in length along the bow→stern (vertical) axis.
+   ========================================================================== */
+
+.ship-rect {
+  position: absolute;
+  /* Top-left, width, height, and padding all set inline by client JS so the
+     rect's footprint exactly matches computeShipDimensions() output. */
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--inset);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  box-sizing: border-box;
+  z-index: 5;
+}
+
+.ship-rect-label {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-structural);
+  font-size: 9px;
+  color: var(--text);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ship-rect-cards {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.ship-rect-empty {
+  font-family: var(--font-content);
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  padding: var(--space-3) var(--space-2);
+  font-style: italic;
+  grid-column: 1 / -1;
+}
+
+/* ==========================================================================
+   Orbit — cards positioned absolutely around the ship.
+   ========================================================================== */
+
+.ship-orbit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none; /* let cards opt back in */
+}
+
+.ship-orbit .swim-box {
+  position: absolute;
+  pointer-events: auto;
+  /* JS sets left/top to the centre of the card; this transform centres the box on that point. */
+  transform: translate(-50%, -50%);
+  width: 160px;
+  max-width: 160px;
+  font-size: 11px;
+  z-index: 3;
+}
+
+/* Overlap recovery: orbit cards can still land on top of one another after the
+   collision pass in dense clusters. Hovering (or opening the popover for) a card
+   lifts it above its neighbours and gives it an opaque, shadowed surface so the
+   card underneath is never permanently buried or un-clickable. */
+.ship-orbit .swim-box:hover {
+  z-index: 40;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.ship-orbit .swim-box.ship-active {
+  z-index: 50;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+}
+
+/* Inside the ship rect, override the absolute positioning (cards flow in the grid). */
+.ship-rect-cards .swim-box {
+  position: static;
+  transform: none;
+  width: auto;
+  max-width: none;
+}
+
+/* ==========================================================================
+   Sector hints — very subtle radial guides so the geometry reads
+   ========================================================================== */
+
+.ship-sector-guide {
+  position: absolute;
+  pointer-events: none;
+  z-index: var(--z-base);
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ship-sector-guide circle {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.ship-sector-guide line {
+  stroke: var(--line);
+  stroke-width: 1.25;
+  stroke-dasharray: 6 4;
+}
+
+/* F3 (LIN-1221): the radial guide/seam/spoke strokes ENCODE the dependency
+   geometry — the whole point of this view. On dark, --line (#2c313a) and
+   --line-soft (white @ 12%) sit near-invisible on the near-black canvas, so the
+   graph reads as unstructured. Lift the strokes SHIP-SCOPED — the global --line
+   token is co-loaded by swim.css and other views and must not change. Light
+   theme keeps the original subtle strokes. Seams (the load-bearing segment
+   boundaries) get the most lift; rings/diagonals a gentler bump so they still
+   read as secondary reference. */
+.theme-dark .ship-page .ship-sector-guide line {
+  stroke: var(--fg-mid); /* #5c6370 — clearly legible seam on near-black */
+}
+
+.theme-dark .ship-page .ship-sector-guide circle {
+  stroke: var(--border-strong); /* #3d4450 — visible ring, still secondary */
+}
+
+.ship-sector-label {
+  position: absolute;
+  font-family: var(--font-structural);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+  /* F4 (LIN-1221): a raised --card surface + hairline + soft shadow (all
+     theme-aware) lifts each wedge label off the canvas so it reads as the
+     ANCHORED HEADER of its segment rather than a flat chip lost among the
+     cards — the "which cards belong where" grouping cue. Was a flat var(--bg)
+     chip that blended into the canvas. */
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  z-index: 6; /* above .ship-rect (5) so labels never get clipped by the ship */
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Heading control — chip above the ship rect + dropdown picker
+   The chip matches .ship-sector-label's register so the heading reads as part
+   of the chart, not a foreign UI surface.
+   ========================================================================== */
+
+.ship-heading-control {
+  position: absolute;
+  /* JS sets left/top to the chip's anchor point above the ship rect. */
+  transform: translate(-50%, -100%);
+  z-index: 7; /* above ship-rect (5) and sector labels (6) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ship-heading-chip {
+  font-family: var(--font-structural);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text);
+  /* Match .ship-sector-label's raised register (F4, LIN-1221) so the heading
+     reads as part of the chart's label system, not a foreign control. */
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.ship-heading-chip:hover {
+  border-color: var(--border-strong);
+}
+
+.ship-heading-chip[data-state="empty"] {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.ship-heading-picker {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 220px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.ship-heading-picker.hidden {
+  display: none;
+}
+
+.ship-heading-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-structural);
+  font-size: 11px;
+  color: var(--text);
+}
+
+.ship-heading-row-label {
+  min-width: 56px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.ship-heading-row select {
+  flex: 1;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.ship-heading-clear {
+  font-family: var(--font-structural);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: none;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  margin-top: 2px;
+}
+
+.ship-heading-clear:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+/* ==========================================================================
+   Mode control (LIN-301) — project ↔ orientation toggle.
+   Pinned to the viewport (the canvas scrolls underneath) so it's always
+   reachable. Reads in the same monospace register as the heading chip.
+   ========================================================================== */
+
+.ship-mode-control {
+  position: fixed;
+  /* Sit just inside the canvas's top-left corner, measured at runtime (LIN-1221
+     F2; LIN-4564: --ship-top/--ship-left clear the frame's h1 and rail). The
+     stale `top:68px` once landed the toggle over the old bar — the live LIN-984
+     collision. Fallbacks pre-JS. */
+  top: calc(var(--ship-top, 56px) + 12px);
+  left: calc(var(--ship-left, 0px) + 16px);
+  z-index: 8; /* above heading control (7) */
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.ship-mode-btn {
+  font-family: var(--font-structural);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--bg);
+  border: none;
+  padding: 5px 11px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ship-mode-btn + .ship-mode-btn {
+  border-left: 1px solid var(--line-soft);
+}
+
+.ship-mode-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--inset);
+}
+
+.ship-mode-btn.active {
+  color: var(--bg);
+  background: var(--brand);
+}
+
+.ship-mode-btn:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ship-mode-note {
+  font-family: var(--font-structural);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.ship-mode-note.hidden { display: none; }
+
+/* ==========================================================================
+   Backlog visibility control (LIN-1208) — hide/show backlog cards.
+   Same fixed-toolbar treatment as the mode control, opposite (right) edge of
+   the same top band. Side-by-side only clears the mode control down to about
+   381px (the two are ~190px and ~143px wide, plus 16px gutters); below that
+   they overlap and the backlog control steals the ORIENTATION button's hit
+   area, so the narrow-width rule in the mobile block stacks them instead.
+   ========================================================================== */
+
+.ship-backlog-control {
+  position: fixed;
+  top: calc(var(--ship-top, 56px) + 12px);
+  right: calc(var(--ship-right, 0px) + 16px);
+  z-index: 8; /* same band as the mode control */
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.ship-backlog-btn {
+  font-family: var(--font-structural);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--bg);
+  border: none;
+  padding: 5px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ship-backlog-btn:hover {
+  color: var(--text);
+  background: var(--inset);
+}
+
+.ship-backlog-btn.active {
+  color: var(--bg);
+  background: var(--brand);
+}
+
+/* Compass rose (orientation mode) — diagonals fainter than cardinals. */
+.ship-sector-guide line.ship-compass-diagonal {
+  stroke: var(--line-soft);
+  stroke-dasharray: 3 5;
+}
+
+/* F3 (LIN-1221): keep the diagonal a step below the cardinal seams on dark, but
+   lift it off near-invisible --line-soft so the rose still reads. Ship-scoped;
+   re-asserts over the dark seam override above via the extra .ship-compass-
+   diagonal class. */
+.theme-dark .ship-page .ship-sector-guide line.ship-compass-diagonal {
+  stroke: var(--border-strong);
+}
+
+.ship-compass-label {
+  letter-spacing: 0.1em;
+}
+
+/* Off-compass / overboard cards (archived bearings) — dimmed with a warning
+   accent so they read as "shouldn't be aboard" without leaving their ring. */
+.ship-orbit .swim-box.ship-overboard {
+  opacity: 0.5;
+  border-style: dashed;
+  filter: grayscale(0.6);
+}
+
+/* ==========================================================================
+   Zoom control — pinned to the viewport bottom-left, mirrors the mode control's
+   monospace register. Out-of-stage so the zoom transform never reparents it.
+   ========================================================================== */
+
+.ship-zoom-control {
+  position: fixed;
+  bottom: 24px;
+  left: calc(var(--ship-left, 0px) + 16px);
+  z-index: 8; /* same band as the mode control */
+  display: flex;
+  align-items: stretch;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.ship-zoom-btn {
+  font-family: var(--font-structural);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--bg);
+  border: none;
+  padding: 6px 11px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ship-zoom-btn + .ship-zoom-btn {
+  border-left: 1px solid var(--line-soft);
+}
+
+.ship-zoom-btn:hover {
+  color: var(--text);
+  background: var(--inset);
+}
+
+.ship-zoom-reset {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  min-width: 48px;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Popover links — Linear + swipe destinations sit on one row.
+   ========================================================================== */
+
+.ship-popover-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* ==========================================================================
+   Popover — reuses .swim-popover-* classes from swim.css, no new rules needed.
+   ========================================================================== */
+
+.ship-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-content);
+  color: var(--muted);
+  font-style: italic;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Mobile fallback — degrade to a vertical list, sectors as headings.
+   v1: just make sure nothing breaks. Proper mobile design lives in LIN-270.
+   ========================================================================== */
+
+@media (max-width: 640px) {
+  .ship-orbit .swim-box {
+    width: 130px;
+    max-width: 130px;
+    font-size: 10px;
+  }
+
+  /* The "run a roadmap report to orient" hint (shown when orientation data is
+     absent) makes the fixed mode toolbar wider than a 390px phone, running it
+     off-canvas (LIN-1221 F2). Drop the supplementary note on mobile — the
+     disabled orientation button already signals the state. */
+  .ship-mode-note {
+    display: none;
+  }
+}
+
+/* Narrow phones (LIN-1208 close-out, review F1): the backlog control shares the
+   fixed top band with the mode control, and the pair only fits side by side
+   above ~381px. At 375px (iPhone SE/8/13 mini) they overlap by 5px; at 360px
+   (the most common Android width) the backlog control covers the right end of
+   the ORIENTATION button and takes its clicks. Stack it one row below the mode
+   control instead, sharing the left anchor. The offset is the control's OWN
+   height via translateY(100%) — both controls carry identical font, padding and
+   border, so the row below lands flush with no measured constant to go stale
+   (the measured-offset lesson from LIN-1221 F2). 400px, not 381px, so the rule
+   engages with margin above the measured collision threshold. Proper mobile
+   design for this view is still LIN-270. */
+@media (max-width: 400px) {
+  .ship-backlog-control {
+    left: calc(var(--ship-left, 0px) + 16px);
+    right: auto;
+    transform: translateY(calc(100% + 6px));
+  }
+}

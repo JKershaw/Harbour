@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Task Chat Page Styles (experimental).
+ *
+ * CLI-aesthetic, light theme, on the shared design tokens. Two stacked boxed
+ * sections (Task / Conversation); the transcript is a monospace message log of
+ * the streamed conversation between "you" and the task.
+ */
+
+/* The page title + subtitle route through renderPageHeader (LIN-975); their
+   look is owned by the canonical `.page-header` / `.page-header__subtitle`. */
+
+.task-chat-experimental {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  margin: 0 0 var(--space-3);
+}
+
+.task-chat-warning code {
+  font-family: var(--font-structural);
+}
+
+/* ── Fields ─────────────────────────────────────────────────────────────── */
+
+.task-chat-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.task-chat-label {
+  font-family: var(--font-content);
+  color: var(--muted);
+  min-width: 4rem;
+}
+
+.task-chat-input {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.task-chat-input-wide {
+  flex: 1;
+  min-width: 16rem;
+}
+
+/* ── Conversation ───────────────────────────────────────────────────────── */
+
+.task-chat-active-label {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.task-chat-reset-btn {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.task-chat-reset-btn:hover {
+  background: var(--card);
+  color: var(--text);
+}
+
+/* Structure (list/flex/scroll), the message bubble (speaker pill + surface
+   body), the tool breadcrumb, and the streaming cursor are all shared via
+   chat.css + public/chat.js (LIN-1298) — `chat-thread`/`chat-msg-*`/`chat-note`/
+   `chat-cursor` on the elements below. This block only retunes the shared
+   thread's density for Task Chat's taller transcript; `task-chat-msg-*` and
+   `task-chat-tool` ride along purely as selector hooks (no CSS of their own),
+   and the visual definitions (colour, padding, the "you" accent) live once in
+   chat.css instead of being redeclared per surface. */
+.task-chat-transcript {
+  --chat-thread-max-height: 55vh;
+  --chat-thread-gap: var(--space-3);
+  --chat-thread-margin: var(--space-3);
+}
+
+.task-chat-empty {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+/* .task-chat-ask's layout is the shared .chat-composer--inline (chat.css); the
+   class rides along on the element as a hook only. */
+
+.hidden {
+  display: none !important;
+}
+
+/* Saved chats (LIN-1008): a durable, per-user list of stored transcripts. Each
+   row is a compact machine-fact line (task id + turn count) with a human title
+   and open/delete actions — resume re-hydrates it into the conversation above. */
+.task-chat-convo-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.task-chat-saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.task-chat-saved-item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.task-chat-saved-meta,
+.task-chat-saved-count {
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+}
+
+.task-chat-saved-title {
+  font-family: var(--font-content);
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-chat-saved-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.task-chat-saved-empty,
+.task-chat-saved-unavailable {
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}

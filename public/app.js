@@ -1,0 +1,2152 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Home, and the shared page behaviour of the other nine pages that load it (the landing stopped in LIN-4649) (lib/render*.js, `{ module: '/app.js' }`).
+ *
+ * A native ES module (LIN-4463 piece 5). A module runs after every classic script on the page, wherever it is listed,
+ * once the document is parsed and before DOMContentLoaded. So it reads the classic globals (common.js's api, escapeHtml,
+ * renderMarkdown) safely, and imports the shared PromptSection and the download filename rule (the server's own, a
+ * served lib leaf) instead of keeping copies. Its DOMContentLoaded init registers after the classic page
+ * script listed after it (settings.js), and before dispatch.js's, a module listed after it since LIN-4560; none of those
+ * reads what this init sets up, and this init reads nothing they set up. Its top-level names are module-scoped:
+ * nothing classic reads them (the queue badge's updater, the one that was read, is common.js's). Exported names are its test seams. `window.refreshWaitingOnYou` is the e2e hook the bridge inventory lists.
+ */
+import * as PromptSection from './prompt-section.js'
+import { holdsReaderInput } from './question-records.js'
+import { mergeWaitingCards, refreshWaitingCards, noteSettled, questionKeyOf } from './waiting-merge.js'
+import { buildPromptFilename } from '../lib/prompt-filename.js'
+import { sourceQuery } from '../lib/task-page-href.js'
+import { initHomeFilter } from './home-filter.js'
+
+const STORAGE_KEY = 'linear-projects-state'
+// TEAM_STORAGE_KEY and the team-selection helpers live in common.js (with initFilterLine), LIN-288.
+// LIN-4568: the old bar's queue popover (initQueuePanel) went with the bar; the count on the rail's Dispatch item is
+// common.js's (initQueueBadge) and links to the queue's own page.
+
+// Rulings badge polling (LIN-1728 Phase 3) now lives in common.js — see
+// initRulingsBadge there for why (LIN-1728 review F7: it must be reachable
+// from the Observation page, which loads common.js but not app.js).
+
+// Proxy-toggle logic (state, token mint/cache, block append) now lives in a
+// single shared module: window.ProxyToggle in common.js (LIN-525 #7). The
+// copy/download/dispatch call sites below use the back-compat global
+// maybeAppendProxyBlock(text, urlKey, opts) that common.js exposes; `opts.force`
+// forces the append (LIN-3079).
+
+/**
+ * Strip markdown code block fences from prompt text.
+ * AI models sometimes wrap generated prompts in backtick fences.
+ * @param {string} text - Text that may be wrapped in code block markers
+ * @returns {string} Text with outer code block markers removed
+ */
+function stripCodeBlockFences(text) {
+  if (!text) return text
+  return text.replace(/^```[^\n]*\n?/, '').replace(/\n?```\s*$/, '').trim()
+}
+
+// ==========================================================================
+// Markdown Rendering (using marked.js library)
+// ==========================================================================
+
+// renderMarkdown + relativeTime are canonical in common.js (window.*, LIN-421);
+// called here via the bare globals (same convention as escapeHtml). renderMarkdown
+// converges onto the superset (whole-string fence strip + marked-absent fallback);
+// relativeTime is the same "Behavior B" format this page's local copy seeded.
+
+// The shared `?source=<kind>` builder is `sourceQuery`, imported from the served lib leaf
+// (lib/task-page-href.js), the server's own. It has no leading `?`, so the caller adds one.
+
+/**
+ * Load and render comments for an issue
+ * LIN-156: Fetches comments from API on first expand
+ * @param {HTMLElement} toggle - The toggle element containing issue ID and urlKey
+ * @param {HTMLElement} content - The content container to render into
+ */
+async function loadComments(toggle, content) {
+  const issueId = toggle.dataset.issueId
+  const urlKey = toggle.dataset.urlKey
+  // LIN-1904: forward the resolved provider (stamped server-side in
+  // lib/render.js) so the fetch resolves THIS issue's own provider instead of
+  // the workspace's active provider.
+  const source = toggle.dataset.source
+
+  if (!issueId || !urlKey) {
+    console.error('Missing issueId or urlKey for comments')
+    return
+  }
+
+  const loadingEl = content.querySelector('.comments-loading')
+  const errorEl = content.querySelector('.comments-error')
+  const listEl = content.querySelector('.comments-list')
+
+  // Show loading state
+  loadingEl?.classList.remove('hidden')
+  errorEl?.classList.add('hidden')
+
+  try {
+    const query = sourceQuery(source)
+    const selectQuery = query ? `?${query}` : ''
+    const data = await window.api(`/workspace/${encodeURIComponent(urlKey)}/api/comments/${encodeURIComponent(issueId)}${selectQuery}`)
+    const comments = (data && data.comments) || []
+
+    // Mark as loaded (don't re-fetch on toggle)
+    content.dataset.loaded = 'true'
+
+    // Update toggle to show count
+    const currentText = toggle.textContent
+    if (!currentText.includes('(')) {
+      toggle.textContent = currentText.replace('Comments', `Comments (${comments.length})`)
+    }
+
+    // Render comments
+    if (comments.length === 0) {
+      listEl.innerHTML = '<div class="comments-empty">No comments yet</div>'
+    } else {
+      listEl.innerHTML = comments.map(comment => {
+        const bodyHtml = renderMarkdown(comment.body)
+        const timeStr = relativeTime(comment.createdAt)
+        return `<div class="comment">
+          <div class="comment-meta">${escapeHtml(comment.user)} · ${timeStr}</div>
+          <div class="comment-body">${bodyHtml}</div>
+        </div>`
+      }).join('')
+    }
+  } catch (error) {
+    console.error('Failed to load comments:', error)
+    if (errorEl) {
+      errorEl.textContent = 'Failed to load comments'
+      errorEl.classList.remove('hidden')
+    }
+  } finally {
+    loadingEl?.classList.add('hidden')
+  }
+}
+
+/**
+ * Wire error fallbacks for a task-detail attachments gallery on first expand.
+ * LIN-652: the gallery HTML (and its `/api/image`-relayed `<img loading="lazy">`
+ * tags) is server-rendered, so there is no metadata fetch here — only an error
+ * handler per image, attached once, mirroring the description-image fallback. A
+ * relay miss (revoked token, deleted upload) swaps the broken image for a small
+ * "[Image failed to load]" note instead of a browser-default broken icon.
+ * @param {HTMLElement} content - The attachments `.detail-content` container
+ */
+function initAttachmentImages(content) {
+  // Idempotent: a later collapse/expand must not re-bind handlers.
+  content.dataset.loaded = 'true'
+  content.querySelectorAll('img.attachment-image').forEach(img => {
+    img.addEventListener('error', function() {
+      this.style.display = 'none'
+      const errorSpan = document.createElement('span')
+      errorSpan.className = 'img-error'
+      errorSpan.textContent = '[Image failed to load]'
+      if (this.parentNode) {
+        this.parentNode.insertBefore(errorSpan, this.nextSibling)
+      }
+    })
+  })
+}
+
+/**
+ * Lazy-mount a shared on-card section (Context / Dispatched Sessions) on
+ * first expand of its nested toggle. LIN-522: mirrors public/swipe.js,
+ * reusing the view-agnostic ContextSection / RunsSection modules. The issue
+ * identifier and workspace url key are read from the toggle's data
+ * attributes (set server-side in lib/render.js).
+ * @param {'context'|'sessions'} type - Which section to mount
+ * @param {HTMLElement} toggle - The nested toggle carrying the data attributes
+ * @param {HTMLElement} content - The content container holding the placeholder
+ */
+function loadLazySection(type, toggle, content) {
+  const identifier = toggle.dataset.issueIdentifier
+  const urlKey = toggle.dataset.urlKey
+  // LIN-1910: forward the resolved provider (stamped server-side in
+  // lib/render.js) so each section resolves THIS issue's own provider instead of
+  // the workspace's active provider.
+  const source = toggle.dataset.source
+  if (!identifier || !urlKey) return
+
+  // Guard against re-init on a later expand (init is idempotent but a re-fetch
+  // is wasteful; the modules expose their own refresh button for that).
+  content.dataset.loaded = 'true'
+
+  if (type === 'sessions') {
+    const placeholder = content.querySelector('[data-sessions-placeholder="1"]')
+    if (placeholder && window.RunsSection) {
+      placeholder.removeAttribute('data-sessions-placeholder')
+      // LIN-4024: Home's fold reads as sessions, with the stage words the opened task names its steps by.
+      window.RunsSection.init(placeholder, { urlKey, identifier, source, home: true, stageWords: (window.__HOME_PROMPT_OPTS__ || {}).stageWords })
+    }
+  } else if (type === 'context') {
+    const placeholder = content.querySelector('[data-context-placeholder="1"]')
+    if (placeholder && window.ContextSection) {
+      placeholder.removeAttribute('data-context-placeholder')
+      // LIN-3240 (review F3): forward the row's provider so the context read
+      // resolves THIS issue's own provider, not the active one.
+      window.ContextSection.init(placeholder, { urlKey, identifier, source })
+    }
+  }
+}
+
+/** LIN-3833: wire the copy-first card's "Got it" to its own button (no delegated listener). */
+function bindCopyFirstCardDismiss() {
+  const button = document.querySelector('[data-testid="home-copy-first-dismiss"]')
+  if (!button) return
+  button.addEventListener('click', () => {
+    const urlKey = window.location.pathname.match(/^\/workspace\/([^/]+)/)
+    if (!urlKey) return
+    button.disabled = true
+    window.api(`/workspace/${encodeURIComponent(decodeURIComponent(urlKey[1]))}/settings/copy-first-card`, { method: 'POST', on401: false })
+      .then(() => { const card = button.closest('[data-testid="home-copy-first-card"]'); if (card) card.remove() })
+      .catch(() => { button.disabled = false })
+  })
+}
+
+/**
+ * Load and inject an issue's detail block on first expand.
+ * LIN-442: the dashboard ships collapsed lines only; the detail block
+ * (description, metadata, comments shell, prompt/autopilot containers)
+ * is fetched here from /api/detail and injected into the empty `.details`
+ * wrapper. Mirrors loadComments; guards against double-fetch via data-loaded.
+ * @param {HTMLElement} details - The lazy `.details` wrapper element
+ */
+async function loadDetails(details) {
+  const issueId = details.dataset.detailsFor
+  const urlKey = details.dataset.urlKey
+  if (!issueId || !urlKey) return
+  // 'loading' or 'true' — already fetched or in flight; don't refetch.
+  if (details.dataset.loaded) return
+
+  // Forward the wrapper's section so the rendered dispatch disclosure panel ids
+  // are unique per render instance. The same issue can be expanded in two
+  // sections at once (In Progress + project tree); without this the second
+  // appearance's "Dispatch ▾" resolves to the first's panel (LIN-732).
+  const section = details.dataset.section || ''
+  // Forward the issue's own provenance too (LIN-1903), so the server can
+  // resolve THIS issue's own provider instead of always resolving the
+  // workspace's active provider.
+  const source = details.dataset.source || ''
+  const params = new URLSearchParams()
+  if (section) params.set('section', section)
+  if (source) params.set('source', source)
+  const query = params.toString()
+  const detailQuery = query ? `?${query}` : ''
+
+  details.dataset.loaded = 'loading'
+  try {
+    const data = await window.api(`/workspace/${encodeURIComponent(urlKey)}/api/detail/${encodeURIComponent(issueId)}${detailQuery}`)
+    // Tear down any component mounted from a previous fragment before replacing
+    // it (a retry after an earlier failure re-fetches this wrapper).
+    destroyHomePromptSections(details)
+    details.innerHTML = (data && data.html) || ''
+    details.dataset.loaded = 'true'
+    // The fetched fragment's dispatch panels (prompt/recommend/autopilot) need
+    // the shared disclosures too — the initial page-load pass (LIN-1096) only
+    // covers placeholders present in the static HTML (e.g. periodicals). The
+    // client-side initDispatchDisclosures now renders full disclosures with exec
+    // controls, replacing the old two-step render+inject pattern (LIN-1137).
+    initDispatchDisclosures(details)
+    // LIN-2944 P1: mount the shared opened-task component on the injected
+    // fragment (Home's retired inline renderer is replaced by this one).
+    mountHomePromptSections(details)
+  } catch (error) {
+    console.error('Failed to load detail:', error)
+    details.innerHTML = '<div class="detail-line"><span class="detail-text">Failed to load details</span></div>'
+    // Clear the flag so a later expand can retry.
+    delete details.dataset.loaded
+  }
+}
+
+/**
+ * Mount the shared opened-task component (LIN-2944 P1) on Home's lazy detail
+ * fragment. The server emits one `[data-prompt-mount]` placeholder per opened
+ * task carrying its identity, provenance and per-render instance key; the
+ * page-level options arrive once as `window.__HOME_PROMPT_OPTS__` (mirroring
+ * Swipe's `__SWIPE_DATA__`). Home and Swipe therefore render the SAME component
+ * from the SAME vocabulary — Home has no second opened-task renderer.
+ * @param {ParentNode} [root=document] - Subtree to scan
+ */
+function mountHomePromptSections(root) {
+  const page = window.__HOME_PROMPT_OPTS__
+  if (!page) return
+  ;(root || document).querySelectorAll('[data-prompt-mount]').forEach((el) => {
+    if (el.dataset.mounted) return
+    if (!el.dataset.issueId) return
+    el.dataset.mounted = 'true'
+    el._promptSectionHandle = PromptSection.init(el, homePromptOpts(el, page))
+  })
+}
+
+/**
+ * The opts one opened task mounts with: its identity from the server's placeholder (`el`'s data attributes) and the page's
+ * options (`page`, `window.__HOME_PROMPT_OPTS__`). Reads nothing else, so a suite checks a row's opts without a mount.
+ * @param {HTMLElement} el - a `[data-prompt-mount]` placeholder with a `data-issue-id`
+ * @param {object} page - the page's prompt options
+ */
+function homePromptOpts(el, page) {
+  const id = el.dataset.issueId
+  const issue = {
+    id,
+    identifier: el.dataset.identifier || '',
+    title: el.dataset.title || '',
+    url: el.dataset.url || '',
+    // LIN-1904/LIN-1910: thread the resolved provider so the template and
+    // Autopilot fetches resolve THIS issue's own provider, exactly as before.
+    source: el.dataset.source || undefined,
+    // LIN-3833: the task's tracker state type (unstarted, backlog, started, ...) names the copy-first step.
+    stateType: el.dataset.stateType || ''
+  }
+  return {
+    urlKey: el.dataset.urlKey || page.urlKey || undefined,
+    issue,
+    // LIN-2942: where the ladder press happened, carried on its mode record.
+    surface: 'home',
+    // LIN-2944 F3: only the ordering pipeline's front card advertises a
+    // ranking reason; every other opened task renders no why line. N2: match on
+    // the binding-aware node key, not the raw id.
+    why: el.dataset.nodeKey === page.topTaskId ? (page.topTaskWhy || []) : [],
+    // LIN-4016: this row's decision record from the server (rowData, keyed by node key): whether it is a container,
+    // whether it is finished, the subtask line it names, and its copy-first step. The browser looks it up and decides nothing.
+    row: (page.rowData || {})[el.dataset.nodeKey] || null,
+    hasAI: page.hasAI,
+    aiState: page.aiState,
+    freeTier: page.freeTier,
+    dispatchEnabled: page.dispatchEnabled,
+    runSetup: page.runSetup,
+    isLocalhost: page.isLocalhost,
+    customPrompts: page.customPrompts,
+    defaultPromptKeys: page.defaultPromptKeys,
+    morePromptKeys: page.morePromptKeys,
+    promptMeta: page.promptMeta,
+    // LIN-4010: the stage words name each step ("Build"), not the template's "implement".
+    stageWords: page.stageWords,
+    // LIN-4104 D2: the filled run button, from the viewer's last dispatch on this workspace (read once per page load).
+    filledRung: page.filledRung,
+    // LIN-732: a caller-supplied dispatch-disclosure id prefix so the same
+    // issue in In Progress AND its project tree gets disjoint panel ids.
+    idPrefix: el.dataset.instanceKey || `home-${id}`
+  }
+}
+
+/** Tear down any mounted opened-task component under `root` (before re-fetch). */
+function destroyHomePromptSections(root) {
+  ;(root || document).querySelectorAll('[data-prompt-mount]').forEach((el) => {
+    if (el._promptSectionHandle && typeof el._promptSectionHandle.destroy === 'function') {
+      el._promptSectionHandle.destroy()
+    }
+  })
+}
+
+/**
+ * Render a task description's markdown into `target` once (LIN-156). The raw text is base64 on the page, so it
+ * arrives attribute-safe; Linear image URLs are rewritten to the workspace's image relay. A description the page
+ * cannot decode shows an error, and the function returns false so the caller can keep its truncated view.
+ * @param {HTMLElement} target - Receives the rendered markdown; gets `data-rendered` once done
+ * @param {string} rawDescBase64 - The description, base64-encoded
+ * @param {string} [urlKey] - The workspace's url key, for the image relay
+ * @returns {boolean} false when the description could not be decoded
+ */
+function renderDescriptionMarkdown(target, rawDescBase64, urlKey) {
+  let rawDesc
+  try {
+    rawDesc = atob(rawDescBase64)
+  } catch (decodeErr) {
+    console.error('Failed to decode description:', decodeErr)
+    target.textContent = '[Error decoding description]'
+    target.dataset.rendered = 'true'
+    return false
+  }
+  try {
+    let html = renderMarkdown(rawDesc)
+
+    // Rewrite Linear image URLs to use proxy (LIN-156)
+    // Only rewrite for valid urlKey and proper image URLs
+    if (urlKey && /^[a-zA-Z0-9_-]+$/.test(urlKey)) {
+      const tempDiv = document.createElement('div')
+      tempDiv.innerHTML = html
+
+      // Find all images and rewrite Linear URLs
+      tempDiv.querySelectorAll('img').forEach(img => {
+        const src = img.getAttribute('src') || ''
+        if (src.match(/^https:\/\/(uploads\.linear\.app|cdn\.linear\.app)\//)) {
+          const proxyUrl = `/workspace/${encodeURIComponent(urlKey)}/api/image?url=${encodeURIComponent(src)}`
+          img.setAttribute('src', proxyUrl)
+          img.setAttribute('loading', 'lazy')
+          // Add error handler safely via event listener (not inline)
+          img.dataset.originalSrc = src
+        }
+      })
+
+      html = tempDiv.innerHTML
+    }
+
+    target.innerHTML = html
+
+    // Add error handlers to images after inserting into DOM
+    target.querySelectorAll('img[data-original-src]').forEach(img => {
+      img.addEventListener('error', function() {
+        this.style.display = 'none'
+        const errorSpan = document.createElement('span')
+        errorSpan.className = 'img-error'
+        errorSpan.textContent = '[Image failed to load]'
+        if (this.parentNode) {
+          this.parentNode.insertBefore(errorSpan, this.nextSibling)
+        }
+      })
+    })
+
+    target.dataset.rendered = 'true'
+  } catch (err) {
+    console.error('Failed to render description:', err)
+    target.textContent = '[Error rendering description]'
+    target.dataset.rendered = 'true'
+  }
+  return true
+}
+
+/**
+ * Fetch any lazy `.details` blocks that are actually visible and not yet loaded
+ * (e.g. after restoring persisted expand state or re-expanding a project).
+ * loadDetails itself guards against duplicate fetches.
+ * @param {ParentNode} [root=document] - Subtree to scan
+ */
+function loadVisibleLazyDetails(root) {
+  (root || document).querySelectorAll('.details[data-lazy]').forEach(details => {
+    if (details.dataset.loaded) return
+    if (details.classList.contains('hidden')) return
+    // offsetParent === null ⇒ hidden by a collapsed ancestor (.node/.project).
+    if (details.offsetParent === null) return
+    loadDetails(details)
+  })
+}
+
+/**
+ * LIN-4024: the page's own team and assignee filters, forwarded to /api/home-rows so a fetched row is filtered the
+ * way the page is. The server reads the same two parameters the page does.
+ * @param {URLSearchParams} params - the request's parameters, added to in place
+ */
+function addHomeRowsScope(params) {
+  const page = new URLSearchParams(window.location.search)
+  for (const key of ['team', 'assignee']) {
+    if (page.has(key)) params.set(key, page.get(key))
+  }
+  return params
+}
+
+/**
+ * LIN-4024: merge the per-row opts a fetched Home row carries into the page's own maps, so the row's opened task
+ * names its subtask the way a page row does. Called before the rows mount.
+ */
+function mergeHomeRowOpts(opts) {
+  const page = window.__HOME_PROMPT_OPTS__
+  if (!page || !opts) return
+  page.rowData = { ...(page.rowData || {}), ...(opts.rowData || {}) }
+}
+
+/**
+ * LIN-4024: bind each Home fold to its own element, so a click or Enter/Space opens it. A fold is bound once; the
+ * rows a fold fetches bind their own folds when they are inserted.
+ * @param {ParentNode} [root=document]
+ */
+function bindHomeFolds(root) {
+  ;(root || document).querySelectorAll('[data-home-fetch]').forEach((fold) => {
+    if (fold.dataset.bound === 'true') return
+    fold.dataset.bound = 'true'
+    fold.addEventListener('click', () => loadHomeRows(fold))
+    fold.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+      e.preventDefault()
+      loadHomeRows(fold)
+    })
+  })
+}
+
+/**
+ * LIN-4024: open a Home fold. Its rows come from /api/home-rows and go where the fold sits. A paged fold stays
+ * for the next page; the last page removes it. A folded child of a started parent is shown when it arrives,
+ * because the parent is open (that is why the fold could be clicked).
+ * @param {HTMLElement} fold - a `[data-home-fetch]` element
+ */
+async function loadHomeRows(fold) {
+  if (fold.dataset.loading === 'true') return
+  const urlKey = fold.dataset.urlKey
+  if (!urlKey) return
+  fold.dataset.loading = 'true'
+  const params = addHomeRowsScope(new URLSearchParams({ kind: fold.dataset.homeFetch, offset: fold.dataset.offset || '0' }))
+  if (fold.dataset.projectId) params.set('project', fold.dataset.projectId)
+  if (fold.dataset.parentId) params.set('parent', fold.dataset.parentId)
+  try {
+    const res = await fetch(`/workspace/${encodeURIComponent(urlKey)}/api/home-rows?${params}`, { headers: { Accept: 'application/json' } })
+    if (!res.ok) throw new Error(`home rows ${res.status}`)
+    const data = await res.json()
+    mergeHomeRowOpts(data.opts)
+    const template = document.createElement('template')
+    template.innerHTML = data.html
+    const nodes = [...template.content.childNodes]
+    let mountRoot = fold.parentElement
+    // LIN-4119: a project's folds sit in its control line, so the rows go before the line, not before the fold. A
+    // more-of-parent fold has no line and is its own anchor.
+    const anchor = fold.closest('.project-controls') || fold
+    if (fold.dataset.homeFetch === 'more-of-parent') {
+      nodes.forEach(node => { if (node.classList?.contains('node')) show(node) })
+      anchor.before(...nodes)
+    } else {
+      // A project's rows sit in their own tree, so the project's own open and close show them with the rest.
+      mountRoot = document.createElement('div')
+      mountRoot.className = 'tree home-fetched'
+      mountRoot.append(...nodes)
+      anchor.before(mountRoot)
+    }
+    mountHomePromptSections(mountRoot)
+    bindHomeFolds(anchor.parentElement)
+    if (data.nextOffset == null) {
+      fold.remove()
+    } else {
+      fold.dataset.offset = String(data.nextOffset)
+      fold.textContent = foldLabel(fold.dataset.homeFetch, data.remaining)
+    }
+  } catch (error) {
+    console.error('Failed to load Home rows:', error)
+    fold.textContent = 'Could not load these tasks. Try again ▶'
+  } finally {
+    fold.dataset.loading = ''
+  }
+}
+
+// Factory function to create fresh default state (avoids shared array references)
+function getDefaultState() {
+  return {
+    expanded: [],
+    hideCompleted: [],
+    collapsedProjects: [],
+    // LIN-4113: Home's two desk sections, both open by default. The keys the retired sections stored are ignored,
+    // never read or reused.
+    runningCollapsed: false,
+    upNextCollapsed: false
+    // LIN-4709: Waiting on you keeps no saved state: its count opens and minimises it (initWaitingOnYou). The key it stored is
+    // ignored, never read or reused.
+  }
+}
+
+/**
+ * LIN-4113: Home's desk sections, one entry each. The header and body are siblings inside the section, so a section's
+ * own header finds its body. One keyed handler serves both (click, startup and reset), so the two cannot drift apart.
+ * LIN-4709: Waiting on you is not one of them: its state comes from its count, never from saved state (initWaitingOnYou).
+ */
+const DESK_SECTIONS = [
+  // LIN-4243: `placed` sections are replaced from the full Home document by the desk (createHomeDesk): when the Waiting set changes
+  // (createDeskPlacement), and once after load when Home's shell fills (LIN-4707, initHomeFill).
+  { key: 'runningCollapsed', section: '.running-section', header: '.running-header', body: '.running-body', placed: true },
+  { key: 'upNextCollapsed', section: '.up-next-section', header: '.up-next-header', body: '.up-next-body', placed: true },
+]
+const deskSectionOf = header => DESK_SECTIONS.find(section => header.matches(section.header)) ?? null
+
+// LIN-4114: Waiting on you. A card's answer or dismiss bubbles to Home's <main>, and one listener there clears every copy of
+// that ruling's card, rebuilds the count line from the cards left in Waiting, updates the badge, moves focus and says the
+// outcome in a live region. Bound once at startup to elements Harbour renders, never to the document, so a look-alike card
+// in ticket text cannot fire it.
+// LIN-4242: the owner's section is always drawn, and the same startup bindings serve the live refresh:
+// `window.refreshWaitingOnYou()` fetches the section from /api/home-waiting and merges it in (public/waiting-merge.js), and
+// runs on every rulings tick (public/common.js). Nothing is re-queried per tick.
+function initWaitingOnYou() {
+  const main = document.querySelector('main')
+  // Only Home with the section draws anything to listen for: no section, no listener and no live region (the landing,
+  // the backlog and a member's page are unchanged).
+  const section = main ? main.querySelector('[data-testid="waiting-on-you"]') : null
+  if (!main || !section) return
+  const countLine = document.querySelector('[data-testid="in-progress-count"]')
+  const body = section.querySelector('.waiting-body')
+  const urlKey = section.dataset.urlKey || ''
+  const live = document.createElement('div')
+  live.className = 'sr-only'
+  live.setAttribute('role', 'status')
+  live.setAttribute('aria-live', 'polite')
+  live.dataset.testid = 'home-desk-live'
+  main.prepend(live)
+  main.addEventListener(window.QuestionCards?.RULING_GONE_EVENT || 'harbour:question-answered', (e) => {
+    onRulingGone({ main, countLine, live, detail: e.detail || {} })
+  })
+  // LIN-4532 (P2b): a question record answered or dismissed on this desk stays on the page, settled; the count takes it out.
+  main.addEventListener('harbour:question-record-settled', (e) => {
+    onQuestionRecordSettled({ main, countLine, live, detail: e.detail || {}, source: e.target })
+  })
+  // A reply card answered elsewhere on Home (the opened task's) bubbles its outcome to the desk root even once it has left the page.
+  // LIN-4549: Waiting itself holds only question record cards, which public/question-records.js answers through one delegated
+  // listener, so nothing in the section needs binding.
+  if (window.QuestionCards && typeof window.QuestionCards.setDeskRoot === 'function') window.QuestionCards.setDeskRoot(main)
+  // LIN-4709: the header opens and minimises the section by hand, for this page only (never saved); the count decides otherwise.
+  const header = section.querySelector('.waiting-header')
+  if (header) {
+    header.addEventListener('click', () => {
+      setWaitingExpanded(section, header.getAttribute('aria-expanded') !== 'true')
+    })
+  }
+  waitingViews.set(section, { seen: new Set(waitingKeysIn(body)), hadCards: Boolean(body?.querySelector('.waiting-question')) })
+  syncWaitingSection(section)
+  // LIN-4243: Running, Up next and the count line follow a change of the Waiting key set. Captured here, at startup.
+  // LIN-4707: the swap is the page's one desk (homeDeskOf), which the fill also applies through.
+  const placement = createDeskPlacement({
+    desk: homeDeskOf(main),
+    live,
+    initialKeys: waitingKeysIn(body),
+  })
+  homePlacement = placement
+  function loadWaiting() {
+    return fetch(`/workspace/${encodeURIComponent(urlKey)}/api/home-waiting`)
+      .then(response => (response.ok ? response.json() : null))
+      .then(data => {
+        if (!data || typeof data.html !== 'string') return
+        // LIN-4549: the merge is a module (public/waiting-merge.js), which asks the one keep-a-card rule itself.
+        const { removed } = mergeWaitingCards(body, data.html)
+        // LIN-4532 (P2b): the count is read off the page, the one count the question cards settle through (waitingCountIn), so
+        // a merged question card and a settled one count the same way as a ruling card.
+        const count = waitingCountIn(main)
+        // Removed cards were answered or dismissed elsewhere: say so. The badge is not written from this count (the tick
+        // sets it from the feed's own count, and the two reductions differ by design).
+        if (removed.length > 0) live.textContent = 'Answered elsewhere'
+        setWaitingCount(countLine, count)
+        syncWaitingSection(section)
+        // LIN-4243: the Waiting set also places tasks in Running and Up next (the server's buildHomeView). On a change of
+        // the key set, those follow from one read of the Home document.
+        return placement.check(waitingKeysIn(body))
+      })
+      // A failed refresh is silent: the section keeps what it has and the next tick tries again.
+      .catch(() => {})
+  }
+  // LIN-4242: one request in flight at a time, a call made while one is out queued once behind it (oneInFlight). Skipped while
+  // the tab is hidden, and when the owner's section is no longer on the page.
+  const refreshWaitingOnYou = oneInFlight(() => ((document.hidden || !section.isConnected) ? null : loadWaiting()))
+  // The test hook and the tick's listener: the same function, returning its promise.
+  window.refreshWaitingOnYou = refreshWaitingOnYou
+  if (typeof window.onRulingsTick === 'function') window.onRulingsTick(() => refreshWaitingOnYou())
+}
+
+/** The Waiting count's number: the open question cards left in Waiting (not settled). LIN-4549: Waiting draws no reply card. */
+function waitingCountIn(main) {
+  return openWaitingCardsIn(main.querySelector('[data-testid="waiting-on-you"]'))
+}
+
+/** The open question cards in Waiting: one selector for the count (count line, badge, header) and the key set (waitingKeysIn). */
+const OPEN_WAITING_CARD = '.waiting-question [data-testid="question-record-card"]:not([data-settled="true"])'
+
+/** LIN-4709: the open question cards in one Waiting section. */
+function openWaitingCardsIn(section) {
+  return section ? section.querySelectorAll(OPEN_WAITING_CARD).length : 0
+}
+
+/** LIN-4532 (P2b): a question record card was answered or dismissed here. The card stays (settled, with its outcome); the count
+ *  and the nav badge take it out. LIN-4538 (P7a): every other copy of the same question on the page (the Waiting card, the
+ *  opened task's card) settles with it, showing the same outcome, so a copy answered in the opened task
+ *  is not left open and counted in Waiting until the next refresh. */
+function onQuestionRecordSettled({ main, countLine, live, detail, source = null }) {
+  // LIN-4242: a question settled here stays settled: a refresh response requested before this never re-adds its card.
+  noteSettled(detail.questionId)
+  if (detail.questionId) settleQuestionCopies(main, detail.questionId, source)
+  setWaitingCount(countLine, waitingCountIn(main))
+  // LIN-4709: the header goes black at 0; the body stays open while the settled card is in it, so its outcome can be read.
+  syncWaitingSection(main.querySelector('[data-testid="waiting-on-you"]'))
+  if (detail.urlKey && typeof window.updateRulingsBadge === 'function') window.updateRulingsBadge(detail.urlKey)
+  live.textContent = 'Answered'
+}
+
+/** The other open copies of one question's card under `main`: settled, controls off, with the source card's outcome text. */
+function settleQuestionCopies(main, questionId, source) {
+  const text = source?.querySelector?.('[data-testid="question-record-card-feedback"]')?.textContent || ''
+  main.querySelectorAll('[data-testid="question-record-card"]').forEach(card => {
+    if (card === source || card.dataset.questionId !== questionId || card.dataset.settled === 'true') return
+    card.dataset.settled = 'true'
+    card.querySelectorAll('button, textarea').forEach(el => { el.disabled = true })
+    const feedback = card.querySelector('[data-testid="question-record-card-feedback"]')
+    if (feedback) feedback.textContent = text
+  })
+}
+
+// A reply card (a run parked on a bare `[blocked]`, lib/question-card.js) answered on Home: the opened task draws one. LIN-4549:
+// Waiting draws no reply card, so its old branches (a `.waiting-card` wrapper, the next waiting reply card's focus) are gone.
+function onRulingGone({ main, countLine, live, detail }) {
+  const key = detail.key
+  if (!key) return
+  const rulingKey = window.QuestionCards?.rulingKeyOf
+  // Every copy of this ruling's card on the page (the opened task's).
+  main.querySelectorAll('[data-testid="session-question-card"]').forEach(card => {
+    if (!rulingKey || rulingKey(card) !== key) return
+    card.remove()
+  })
+  const section = main.querySelector('[data-testid="waiting-on-you"]')
+  setWaitingCount(countLine, waitingCountIn(main))
+  if (detail.urlKey && typeof window.updateRulingsBadge === 'function') window.updateRulingsBadge(detail.urlKey)
+  // LIN-4242: the section stays on the page, so the live refresh can merge a new card into it.
+  syncWaitingSection(section)
+  main.setAttribute('tabindex', '-1')
+  main.focus()
+  live.textContent = detail.message || 'Answered'
+}
+
+/**
+ * LIN-4243: the keys of the Waiting cards under `body`, sorted: one per open question card (its question id, the merge's own key,
+ * public/waiting-merge.js); a card settled here is not keyed, the same cards `waitingCountIn` counts. Without them the key set
+ * never changed and Running and Up next never followed.
+ */
+function waitingKeysIn(body) {
+  if (!body) return []
+  const cards = body.querySelectorAll(OPEN_WAITING_CARD)
+  return [...cards].map(questionKeyOf).filter(Boolean).sort()
+}
+
+/**
+ * LIN-4243: Running, Up next and the count line follow a change of the Waiting key set. The policy (when to read, when to
+ * wait) is public/home-placement.js; the DOM half is the page's desk (homeDeskOf). Placement is the server's (buildHomeView:
+ * a waiting task leaves Running and Up next; an answered one returns), so the page reads the full Home document
+ * (readHomeDocument, LIN-4707) and takes its sections from it.
+ */
+function createDeskPlacement({ desk, live, initialKeys }) {
+  function facts() {
+    const active = document.activeElement
+    // LIN-4549: the reader-input half of the one keep-a-card rule (public/question-records.js), handed to the classic policy.
+    const holds = holdsReaderInput
+    return {
+      dispatchesInFlight: typeof window.dispatchesInFlight === 'function' ? window.dispatchesInFlight() : 0,
+      sections: desk.sections().map(el => window.HomePlacement.sectionFacts(el, active, holds)),
+    }
+  }
+
+  return window.HomePlacement.createHomePlacement({
+    initialKeys,
+    facts,
+    // LIN-4707: only the full Home document is applied. A shell, a sign-in page or an error page reads as a failed read, so
+    // the sections are never wiped by a document that is not Home's data; the next change of the set reads again.
+    read: async () => {
+      const result = await readHomeDocument()
+      return result.kind === 'home' ? result.doc : null
+    },
+    apply: doc => desk.apply(doc),
+    announce: text => { live.textContent = text },
+    setCount: n => setWaitingCount(desk.countLine, n),
+  })
+}
+
+/**
+ * LIN-4243 / LIN-4707: the desk, Home's one swap from a fresh Home document: the two desk sections, the per-row opts and the
+ * count line. The live placement (a change of the Waiting set) and the fill (initHomeFill) both apply through it, so the
+ * sections it holds are one list: a section the fill inserts is the one a later placement replaces.
+ *
+ * Re-binding: nothing in a row is bound to the row. Expand, collapse and the keyboard are delegated on the document (init),
+ * the opened task mounts lazily from `rowData` (mountHomePromptSections, guarded by data-mounted), and folds bind once
+ * (bindHomeFolds, guarded by data-bound). So a swap merges the fresh rowData, binds the new folds, replays the persisted
+ * expanded state on the new rows only, and tears down the old rows' mounted opened tasks first. The section wrappers and
+ * headers stay, so a collapsed desk section stays collapsed, and the count line's wrapper stays.
+ *
+ * Built once per page, on first ask (the owner's Waiting init or the fill, whichever runs first).
+ */
+let homeDesk = null
+function homeDeskOf(main) {
+  if (!homeDesk) homeDesk = createHomeDesk(main)
+  return homeDesk
+}
+
+function createHomeDesk(main) {
+  // The two desk sections the swap replaces, in page order. Index i is `els[i]`.
+  const PLACED = DESK_SECTIONS.filter(section => section.placed)
+  const els = PLACED.map(section => main.querySelector(`:scope > ${section.section}`))
+  const countLine = document.querySelector('[data-testid="in-progress-count"]')
+  // A section new to the page goes after Waiting on you (the owner's, always drawn), else after the notices region (a
+  // member's page, LIN-4707), never above the page's header.
+  const anchor = main.querySelector(':scope > [data-testid="waiting-on-you"]')
+    || main.querySelector(':scope > [data-home-region="notices"]')
+
+  // The persisted expanded state, replayed on the new rows only (applyState's expanded pass, scoped to `root`).
+  function replayExpanded(root) {
+    const expanded = (state && state.expanded) || []
+    const openLine = (line) => {
+      show(line.closest('.node')?.querySelector(':scope > .details'))
+      const children = line.closest('.node')?.querySelector(':scope > .children')
+      if (children) {
+        children.querySelectorAll(':scope > .home-fold').forEach(show)
+        children.querySelectorAll(':scope > .node').forEach(child => {
+          show(child)
+          const childLine = child.querySelector(':scope > .line')
+          if (childLine && isExpanded(expanded, childLine.dataset.id, childLine.dataset.section)) openLine(childLine)
+        })
+      }
+      const toggle = line.querySelector('.toggle')
+      if (toggle) toggle.textContent = '▼'
+      if (line.hasAttribute('aria-expanded')) line.setAttribute('aria-expanded', 'true')
+    }
+    root.querySelectorAll('.line[data-id][data-section]').forEach(line => {
+      if (line.closest('.node.hidden')) return
+      if (isExpanded(expanded, line.dataset.id, line.dataset.section)) openLine(line)
+    })
+  }
+
+  // Replace section `i` from the fresh section (or remove it, or insert it). Returns the section now on the page, or null.
+  function swapSection(i, fresh, anchorAfter) {
+    const section = PLACED[i]
+    const old = els[i]
+    if (old) destroyHomePromptSections(old)
+    if (old && fresh) {
+      old.querySelector(section.body).replaceChildren(...[...fresh.querySelector(section.body).childNodes].map(node => document.adoptNode(node)))
+      return old
+    }
+    if (old) {
+      old.remove()
+      els[i] = null
+      return null
+    }
+    if (fresh) {
+      const el = document.adoptNode(fresh)
+      if (anchorAfter) anchorAfter.after(el)
+      else main.prepend(el)
+      // A section new to the page takes the reader's persisted collapse, as on load.
+      const collapsed = !!(state && state[section.key])
+      setArrow(el.querySelector(section.header), !collapsed)
+      setHidden(el.querySelector(section.body), collapsed)
+      els[i] = el
+      return el
+    }
+    return null
+  }
+
+  function apply(doc) {
+    // The fresh per-row opts first, so an opened task mounted on a new row reads them (mountHomePromptSections).
+    const optsEl = doc.querySelector('script[type="application/json"][data-global="__HOME_PROMPT_OPTS__"]')
+    const page = window.__HOME_PROMPT_OPTS__
+    if (optsEl && page) {
+      try {
+        const fresh = JSON.parse(optsEl.textContent)
+        page.rowData = { ...(page.rowData || {}), ...(fresh.rowData || {}) }
+        page.topTaskId = fresh.topTaskId
+        page.topTaskWhy = fresh.topTaskWhy
+      } catch (e) { /* keep the page's opts */ }
+    }
+    const freshMain = doc.querySelector('main')
+    const freshSections = PLACED.map(section => freshMain?.querySelector(`:scope > ${section.section}`) || null)
+    const running = swapSection(0, freshSections[0], anchor)
+    const upNext = swapSection(1, freshSections[1], running || anchor)
+    for (const el of [running, upNext]) {
+      if (!el) continue
+      replayExpanded(el)
+      bindHomeFolds(el)
+      loadVisibleLazyDetails(el)
+    }
+    // The count line's parts come from the fresh page, into the wrapper the page already holds. LIN-4707: hidden when no
+    // part is left, shown when one arrives (setWaitingCount's rule), so a member's shell line shows the parts the fill brings.
+    const freshCount = doc.querySelector('[data-testid="in-progress-count"]')
+    if (countLine) {
+      countLine.replaceChildren(...(freshCount ? [...freshCount.childNodes].map(node => document.adoptNode(node)) : []))
+      countLine.classList.toggle('hidden', !countLine.querySelector('.in-progress-count__part'))
+    }
+  }
+
+  return { apply, countLine, sections: () => els.filter(Boolean) }
+}
+
+// LIN-4707: the owner's live placement, once initWaitingOnYou has built it, so the fill can tell it which Waiting set the
+// desk it applied was placed for. Null on a member's page (no Waiting section).
+let homePlacement = null
+
+/**
+ * LIN-4707: the URL of the full Home document: the page's own URL (its team and assignee) with `load=full`. Without the
+ * parameter the server answers with the shell, which has no sections, and applying it would wipe them.
+ */
+function homeFullUrl() {
+  const params = new URLSearchParams(window.location.search)
+  params.set('load', 'full')
+  return `${window.location.pathname}?${params.toString()}`
+}
+
+/** LIN-4707: whether a parsed document is the full Home page (the shell says `pending`; a sign-in or error page says neither). */
+function isFullHomeDocument(doc) {
+  return Boolean(doc && doc.body && doc.body.dataset.place === 'home' && doc.querySelector('main[data-home-fill="done"]'))
+}
+
+/**
+ * LIN-4707: one read of the full Home document, classified:
+ *   { kind: 'home', html }   the full page, to apply;
+ *   { kind: 'other', url }   anything else the server meant the person to see (a redirect, a relink page, a sign-in
+ *                            page): `url` is where it went, or the full page's URL, which shows it;
+ *   { kind: 'failed' }       a 5xx or no answer at all.
+ * A read that can fail is never an empty success (the web-routes Lesson, LIN-4500): only 'home' is applied.
+ */
+async function fetchHomeDocument() {
+  const url = homeFullUrl()
+  let res
+  try {
+    res = await fetch(url, { headers: { Accept: 'text/html' }, credentials: 'same-origin' })
+  } catch (e) {
+    return { kind: 'failed' }
+  }
+  if (res.status >= 500) return { kind: 'failed', status: res.status }
+  let html = ''
+  try { html = await res.text() } catch (e) { return { kind: 'failed' } }
+  // A redirected read goes where the server sent it (an auth removal can leave the person on another workspace).
+  if (res.redirected) return { kind: 'other', url: res.url }
+  if (res.ok && isFullHomeDocument(new DOMParser().parseFromString(html, 'text/html'))) return { kind: 'home', html }
+  return { kind: 'other', url }
+}
+
+// LIN-4707: one read in flight at a time, a call made while one is out queued once behind it (oneInFlight). The fill and the
+// live placement share it.
+const readHomeHtml = oneInFlight(fetchHomeDocument)
+
+/**
+ * The poll's discipline for a page's second request (the front-end-browser Lesson): one call of `run` in flight at a time; a call
+ * made while one is out queues a single follow-up behind it, which every later caller shares. `run` returns a promise, or null to
+ * skip this call (resolved at once, nothing started). Home's Waiting refresh and its full-page read both go through it.
+ * @param {() => Promise<*>|null} run
+ * @returns {() => Promise<*>}
+ */
+function oneInFlight(run) {
+  let inFlight = null
+  let queued = null
+  return function call() {
+    if (inFlight) {
+      if (!queued) queued = inFlight.then(() => { queued = null; return call() })
+      return queued
+    }
+    const started = run()
+    if (!started) return Promise.resolve()
+    inFlight = started.finally(() => { inFlight = null })
+    return inFlight
+  }
+}
+
+/**
+ * LIN-4707: the shared read, parsed for this caller. Each caller gets its own document, because applying one moves its
+ * nodes into the page (adoptNode), and two callers can share one queued read.
+ */
+async function readHomeDocument() {
+  const result = await readHomeHtml()
+  if (result.kind !== 'home') return result
+  return { kind: 'home', doc: new DOMParser().parseFromString(result.html, 'text/html') }
+}
+
+/**
+ * LIN-4707: the fill. Home's shell (lib/home-shell.js) answers without the tracker, marked `<main data-home-fill="pending">`;
+ * this reads the full page once and applies it, with no input from the person. Runs for the owner and a member alike (a
+ * member has no Waiting section, so this is its own init). `data-home-fill` reads `pending`, `done` or `failed`.
+ *
+ * What a non-Home answer means: a redirect, a relink page or a sign-in page is the page the sign-in ladder meant the person
+ * to see (server.js handleUnauthorizedError), so the window goes there. A 5xx or no answer shows the slot's failed line, with
+ * "Try again" and a link to the full page (which shows the classified upstream message). Waiting stays usable throughout.
+ */
+function initHomeFill() {
+  const main = document.querySelector('main[data-home-fill]')
+  if (!main || main.dataset.homeFill !== 'pending') return
+  const slot = main.querySelector('[data-testid="home-fill"]')
+  const pendingLine = slot?.querySelector('[data-testid="home-fill-pending"]')
+  const failedLine = slot?.querySelector('[data-testid="home-fill-failed"]')
+  const fullLink = slot?.querySelector('[data-testid="home-fill-full"]')
+  if (fullLink) fullLink.setAttribute('href', homeFullUrl())
+  let filling = null
+
+  function showLine(failed) {
+    setHidden(pendingLine, failed)
+    setHidden(failedLine, !failed)
+  }
+
+  async function run() {
+    main.dataset.homeFill = 'pending'
+    showLine(false)
+    const result = await readHomeDocument()
+    if (result.kind === 'other') {
+      window.location.assign(result.url)
+      return 'navigated'
+    }
+    if (result.kind === 'home') {
+      try {
+        applyHomeFill(main, result.doc)
+        slot?.remove()
+        main.dataset.homeFill = 'done'
+        return 'done'
+      } catch (error) {
+        console.error('Home fill: apply failed', error)
+      }
+    }
+    main.dataset.homeFill = 'failed'
+    showLine(true)
+    return 'failed'
+  }
+
+  function fillHome() {
+    if (!filling) filling = run().finally(() => { filling = null })
+    return filling
+  }
+
+  slot?.querySelector('[data-testid="home-fill-retry"]')?.addEventListener('click', () => fillHome())
+  fillHome()
+}
+
+/**
+ * LIN-4707: apply the full Home document to the shell. Every region the shell left empty is taken from it:
+ *   - the desk sections, the per-row opts (rowData, top task) and the count line, through the desk (one swap with the live
+ *     placement);
+ *   - the frame's filter line (team and assignee), bound once it is on the page (common.js initFilterLine);
+ *   - the notices region: the onboarding slot (seed-only hint or copy-first card), the read notice and the failed sources;
+ *   - the Backlog link (its applied `?assignee=`) and the tab title;
+ *   - Waiting on you: the full page's cards merged in by key, and a card the reader is not holding redrawn, so a card the
+ *     shell drew by identifier alone takes its task line (the one keep-a-card rule decides, public/question-records.js).
+ */
+function applyHomeFill(main, doc) {
+  const freshMain = doc.querySelector('main')
+  homeDeskOf(main).apply(doc)
+  // The shell always draws the count line's wrapper; a member's full page with nothing to count draws no subtitle at all, so
+  // the filled page drops it too (the owner's is always drawn, and stays for the live refresh).
+  if (!freshMain?.querySelector('.page-header__subtitle')) main.querySelector('.page-header__subtitle')?.remove()
+
+  const oldFilters = document.querySelector('[data-home-region="filters"], [data-frame-filters]')
+  const freshFilters = doc.querySelector('[data-frame-filters]')
+  if (oldFilters) {
+    if (freshFilters) oldFilters.replaceWith(document.adoptNode(freshFilters))
+    else oldFilters.remove()
+  }
+  if (freshFilters && typeof window.initFilterLine === 'function') window.initFilterLine()
+
+  replaceRegion(main, freshMain, ':scope > [data-home-region="notices"]')
+  bindCopyFirstCardDismiss()
+  replaceRegion(main, freshMain, ':scope > [data-testid="home-backlog"]')
+  if (doc.title) document.title = doc.title
+
+  const section = main.querySelector(':scope > [data-testid="waiting-on-you"]')
+  const freshSection = freshMain?.querySelector(':scope > [data-testid="waiting-on-you"]')
+  if (section && freshSection) {
+    const body = section.querySelector('.waiting-body')
+    refreshWaitingCards(body, freshSection.outerHTML)
+    const countLine = homeDeskOf(main).countLine
+    setWaitingCount(countLine, waitingCountIn(main))
+    syncWaitingSection(section)
+    // The desk just applied was placed for the full page's Waiting set, so the placement does not read it again.
+    if (homePlacement && typeof homePlacement.markPlaced === 'function') homePlacement.markPlaced(waitingKeysIn(body))
+  }
+}
+
+/** LIN-4707: replace one region of the page with the fresh page's, or remove it when the fresh page has none. */
+function replaceRegion(main, freshMain, selector) {
+  const old = main.querySelector(selector)
+  if (!old) return
+  const fresh = freshMain?.querySelector(selector)
+  if (fresh) old.replaceWith(document.adoptNode(fresh))
+  else old.remove()
+}
+
+/**
+ * LIN-4709: what the page knows of each Waiting section beyond its markup: the open question keys it has seen (`seen`) and
+ * whether the body held any question card, open or settled, at the last sync (`hadCards`). Never saved: a reload starts over.
+ */
+const waitingViews = new WeakMap()
+
+/** LIN-4709: open or minimise the Waiting body. The header's `aria-expanded` is the state; its chevron follows it in CSS. */
+function setWaitingExpanded(section, expanded) {
+  const header = section.querySelector('.waiting-header')
+  const body = section.querySelector('.waiting-body')
+  if (header) header.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+  setHidden(body, !expanded)
+}
+
+/**
+ * LIN-4709: the Waiting section's header follows its count, the open question cards (`waitingCountIn`, the count line's and
+ * the badge's number). At 0 the header is black (`data-state="clear"`) with no count part; at 1 or more it is orange
+ * (`data-state="waiting"`) and reads "Waiting on you · N". The server drew every label; this sets the number and which shows.
+ *
+ * Open or minimised (the section itself is never hidden, so the live merge always has a body to land in):
+ *  - a question key the page has not seen opens it, even when it was minimised at 0 or collapsed by hand;
+ *  - once no question card is left in the body (open or settled), it minimises;
+ *  - otherwise it stays as it is, so a hand collapse or open lasts until one of those, or a reload, and a question answered
+ *    here keeps the body open while its settled card is in it (the front-end-browser Lesson on `[data-settled]`).
+ * The empty line shows while nothing waits.
+ */
+function syncWaitingSection(section) {
+  if (!section) return
+  const body = section.querySelector('.waiting-body')
+  const view = waitingViews.get(section) || { seen: new Set(), hadCards: false }
+  waitingViews.set(section, view)
+  const keys = waitingKeysIn(body)
+  const count = openWaitingCardsIn(section)
+  const arrived = keys.some(key => !view.seen.has(key))
+  keys.forEach(key => view.seen.add(key))
+  const hasCards = Boolean(body?.querySelector('.waiting-question'))
+  if (arrived) setWaitingExpanded(section, true)
+  else if (view.hadCards && !hasCards) setWaitingExpanded(section, false)
+  view.hadCards = hasCards
+  section.dataset.state = count > 0 ? 'waiting' : 'clear'
+  const countPart = section.querySelector('[data-testid="waiting-header-count-part"]')
+  const number = section.querySelector('[data-testid="waiting-header-count"]')
+  if (number) number.textContent = String(count)
+  setHidden(countPart, count === 0)
+  setHidden(section.querySelector('[data-testid="waiting-empty"]'), count > 0)
+}
+
+/**
+ * The count line's questions part: "N questions" (LIN-4552: "Waiting on you" is the section header's alone), first in the line as the
+ * server builds it (lib/task-board-view.js), found by its tone, the one part in the needs-you tone. Its words are common.js's
+ * questionsWords, the badge's. At 0 the part goes with its separator. LIN-4242: the line is hidden, not removed, when no part is
+ * left, so a question raised after load can write back in.
+ */
+function setWaitingCount(countLine, n) {
+  if (!countLine) return
+  let part = countLine.querySelector('.in-progress-count__part[data-tone="needs-you"]')
+  if (n > 0) {
+    if (part) {
+      part.textContent = window.questionsWords(n)
+    } else {
+      part = document.createElement('span')
+      part.className = 'in-progress-count__part'
+      part.dataset.tone = 'needs-you'
+      part.textContent = window.questionsWords(n)
+      const first = countLine.querySelector('.in-progress-count__part')
+      if (first) {
+        countLine.insertBefore(part, first)
+        countLine.insertBefore(document.createTextNode(' · '), first)
+      } else {
+        countLine.appendChild(part)
+      }
+    }
+  } else if (part) {
+    const sep = [part.nextSibling, part.previousSibling].find(node => node && node.nodeType === Node.TEXT_NODE)
+    if (sep) sep.remove()
+    part.remove()
+  }
+  countLine.classList.toggle('hidden', !countLine.querySelector('.in-progress-count__part'))
+}
+
+// DOM helpers
+const show = el => el?.classList.remove('hidden')
+const hide = el => el?.classList.add('hidden')
+const setHidden = (el, hidden) => hidden ? hide(el) : show(el)
+const setArrow = (el, expanded) => {
+  if (!el) return
+  el.textContent = el.textContent.replace(expanded ? '▶' : '▼', expanded ? '▼' : '▶')
+}
+// LIN-4119: a project's arrow and name are their own element, so setArrow (which rewrites textContent) never reaches the
+// Add task link that sits beside them in the header.
+const projectNameOf = project => project?.querySelector(':scope > .project-header > .project-name') ?? null
+// LIN-4119: a project's control line (its folds and done count) shows as one element.
+const showControlLine = project => project.querySelectorAll(':scope > .project-controls').forEach(show)
+// LIN-4119 (feedback item 24): a fold's wording by kind. A paged fold rewrites itself with it.
+const foldLabel = (kind, remaining) => kind === 'backlog' ? `${remaining} backlog ▶` : `show ${remaining} more ▶`
+
+// Expanded state helpers (expanded is now array of { id, section } objects)
+const isExpanded = (arr, id, section) =>
+  arr.some(e => e.id === id && e.section === section)
+
+const toggleExpanded = (arr, id, section) => {
+  const idx = arr.findIndex(e => e.id === id && e.section === section)
+  if (idx === -1) arr.push({ id, section })
+  else arr.splice(idx, 1)
+  return idx === -1 // returns true if now expanded
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? JSON.parse(raw) : getDefaultState()
+  } catch (e) {
+    // Handle corrupted data or localStorage errors
+    console.warn('Failed to load state from localStorage:', e)
+    return getDefaultState()
+  }
+}
+
+function saveState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch (e) {
+    // Can fail in private browsing or when storage is full
+    console.warn('Failed to save state to localStorage:', e)
+  }
+}
+
+function resetDOM() {
+  // Reset all issue toggles to collapsed (▶)
+  document.querySelectorAll('.line .toggle').forEach(t => {
+    t.textContent = '▶'
+  })
+
+  // Hide all details
+  document.querySelectorAll('.details').forEach(hide)
+
+  // Hide child nodes (depth > 0), show top-level nodes
+  document.querySelectorAll('.node').forEach(node => {
+    const line = node.querySelector(':scope > .line')
+    const depth = parseInt(line?.dataset.depth, 10)
+    setHidden(node, depth > 0)
+  })
+
+  // Expand all projects (show content, ▼ arrow)
+  document.querySelectorAll('.project').forEach(project => {
+    const name = projectNameOf(project)
+    if (name && name.textContent.includes('▶')) {
+      setArrow(name, true)
+    }
+    show(project.querySelector('.project-description'))
+    show(project.querySelector('.project-meta'))
+    show(project.querySelector('.completed-toggle'))
+    showControlLine(project)
+  })
+
+  // Hide all completed sections, reset toggle text
+  document.querySelectorAll('[data-completed-for]').forEach(hide)
+  document.querySelectorAll('.completed-toggle').forEach(toggle => {
+    toggle.textContent = `show ${toggle.dataset.count} completed`
+  })
+
+  // Expand the desk sections (LIN-4113: Running and recently moved, Up next)
+  for (const section of DESK_SECTIONS) {
+    const header = document.querySelector(section.header)
+    if (header && header.textContent.includes('▶')) setArrow(header, true)
+    show(header?.parentElement?.querySelector(section.body))
+  }
+}
+
+function toggleInArray(arr, id) {
+  const idx = arr.indexOf(id)
+  if (idx === -1) arr.push(id)
+  else arr.splice(idx, 1)
+}
+
+function getDescendants(id, section) {
+  // With nested .node structure, find the parent's .children container
+  const line = document.querySelector(`.line[data-id="${id}"][data-section="${section}"]`)
+  if (!line) return []
+
+  const node = line.closest('.node')
+  const childrenContainer = node?.querySelector(':scope > .children')
+  if (!childrenContainer) return []
+
+  // Return all descendant nodes (they contain their own line and details), and the folds under them (LIN-4024)
+  return [...childrenContainer.querySelectorAll('.node'), ...childrenContainer.querySelectorAll('.home-fold')]
+}
+
+function showDescendantsRespectingExpanded(id, expandedArr, section) {
+  // With nested .node structure, find direct child nodes
+  const line = document.querySelector(`.line[data-id="${id}"][data-section="${section}"]`)
+  if (!line) return
+
+  const node = line.closest('.node')
+  const childrenContainer = node?.querySelector(':scope > .children')
+  if (!childrenContainer) return
+
+  // LIN-4024: a started parent's "N more" fold opens with the parent.
+  childrenContainer.querySelectorAll(':scope > .home-fold').forEach(show)
+
+  // Show direct child nodes
+  childrenContainer.querySelectorAll(':scope > .node').forEach(childNode => {
+    show(childNode)
+    const childId = childNode.dataset.id
+
+    // Show details only if this child is expanded
+    if (isExpanded(expandedArr, childId, section)) {
+      const details = childNode.querySelector(':scope > .details')
+      if (details) show(details)
+
+      // Recurse for expanded children
+      showDescendantsRespectingExpanded(childId, expandedArr, section)
+    }
+  })
+}
+
+function applyState(state) {
+  // Start from clean slate
+  resetDOM()
+
+  // Ensure state has all expected properties
+  state.collapsedProjects = state.collapsedProjects || []
+  state.expanded = state.expanded || []
+  state.hideCompleted = state.hideCompleted || []
+  // LIN-4113: each desk section's collapsed state, set explicitly so a reload paints what the person left.
+  for (const section of DESK_SECTIONS) {
+    state[section.key] = state[section.key] || false
+    const header = document.querySelector(section.header)
+    const body = header?.parentElement?.querySelector(section.body)
+    if (!header || !body) continue
+    setArrow(header, !state[section.key])
+    setHidden(body, state[section.key])
+  }
+
+  // Expand nodes (shows both children AND details)
+  state.expanded.forEach(({ id, section }) => {
+    // Show this item's own details (scoped by section)
+    document.querySelectorAll(`[data-section="${section}"][data-details-for="${id}"]`).forEach(show)
+
+    // Show direct children (and recurse for expanded ones) - for both sections
+    const line = document.querySelector(`[data-section="${section}"][data-id="${id}"]`)
+    if (line) {
+      showDescendantsRespectingExpanded(id, state.expanded, section)
+    }
+
+    // Update toggle arrow (scoped by section)
+    document.querySelectorAll(`[data-section="${section}"][data-id="${id}"] .toggle`).forEach(toggle => {
+      toggle.textContent = '▼'
+    })
+
+    // LIN-566: keep aria-expanded in sync when restoring persisted state on load
+    document.querySelectorAll(`[data-section="${section}"][data-id="${id}"].line[aria-expanded]`).forEach(row => {
+      row.setAttribute('aria-expanded', 'true')
+    })
+  })
+
+  // Show completed sections
+  state.hideCompleted.forEach(id => {
+    const section = document.querySelector(`[data-completed-for="${id}"]`)
+    show(section)
+    const toggle = document.querySelector(`.completed-toggle[data-project-id="${id}"]`)
+    if (toggle) toggle.textContent = 'hide completed'
+  })
+
+  // Collapse projects
+  state.collapsedProjects.forEach(projectId => {
+    const project = document.querySelector(`.project[data-id="${projectId}"]`)
+    if (!project) return
+
+    setArrow(projectNameOf(project), false)
+
+    // Hide all project content (including .node containers). LIN-4119: the control line goes as one element, and the
+    // Add task link stays in the header.
+    const children = project.querySelectorAll('.node, .project-description, .project-meta, .completed-toggle, [data-completed-for], .project-controls')
+    children.forEach(hide)
+  })
+
+  // LIN-442: hydrate detail blocks for any items restored to an expanded,
+  // visible state. Runs last so collapsed-project nodes (now hidden) are skipped.
+  loadVisibleLazyDetails(document)
+}
+
+// Get default collapsed project IDs from HTML data attributes
+function getDefaultCollapsedProjects() {
+  const ids = []
+  document.querySelectorAll('.project[data-default-collapsed="true"]').forEach(el => {
+    ids.push(el.dataset.id)
+  })
+  return ids
+}
+
+// Union stored collapsed-project ids with the page's default-collapsed ones
+// (LIN-2514). An empty project's default must override stale/absent stored
+// state whenever state is (re)applied, since the storage key is global and
+// not workspace-scoped — a first-load-only union would never reach a
+// returning user carrying unrelated stored state. `storedIds` may be
+// undefined/missing (legacy or partial `linear-projects-state` shapes).
+function unionDefaultCollapsedProjects(storedIds) {
+  return [...new Set([...(storedIds || []), ...getDefaultCollapsedProjects()])]
+}
+
+// Shared in-memory UI state, owned by init() and read by the desk's replay (createHomeDesk, for the placement and the fill). Anything
+// that reapplies state must mutate/reassign this SAME object rather than a detached loadState() result, or the DOM
+// (driven by whichever object applyState was last called with) and the state object toggleItem/handleProjectHeaderClick
+// close over can disagree about a project's collapsed id, silently swallowing the next header click (LIN-2514 review F-A).
+let state
+
+function init() {
+  const isLanding = document.body.classList.contains('is-landing')
+
+  // On landing page, always use defaults (no persistence)
+  // On authenticated page, load from localStorage
+  if (isLanding) {
+    state = getDefaultState()
+    state.collapsedProjects = getDefaultCollapsedProjects()
+  } else {
+    state = loadState()
+    // Empty-project defaults always win over restored state (union, not
+    // replace), since a global localStorage key would otherwise permanently
+    // block the default for any returning user (LIN-2514).
+    state.collapsedProjects = unionDefaultCollapsedProjects(state.collapsedProjects)
+  }
+
+  // Wrap saveState to be a no-op on landing. Also strip default-derived
+  // collapsed ids before writing (LIN-2514 review F2): state.collapsedProjects
+  // is the union of stored + default ids, but a default is nothing the user
+  // chose — persisting it would immortalize the default the moment any
+  // unrelated toggle calls persistState, leaving a project collapsed with no
+  // user intent once it later gains its first issue (the default itself
+  // disappears then, since it's derived fresh from the page each load).
+  const persistState = isLanding
+    ? () => {}
+    : (s) => {
+        const defaults = getDefaultCollapsedProjects()
+        saveState({ ...s, collapsedProjects: s.collapsedProjects.filter(id => !defaults.includes(id)) })
+      }
+
+  applyState(state)
+  bindHomeFolds()
+
+  // Reset view to defaults (including default collapsed projects). LIN-4563: the button is in the Backlog page's control
+  // line (lib/render.js), next to the project folds it resets; it left the footer.
+  const resetBtn = document.querySelector('.reset-view')
+  if (resetBtn) {
+    resetBtn.addEventListener('click', (e) => {
+      e.preventDefault()
+      state = getDefaultState()
+      state.collapsedProjects = getDefaultCollapsedProjects()
+      persistState(state)
+      applyState(state)
+    })
+  }
+
+  // Toggle expand/collapse - controls both details AND children
+  function toggleItem(line) {
+    const id = line.dataset.id
+    const section = line.dataset.section
+    const nowExpanded = toggleExpanded(state.expanded, id, section)
+    persistState(state)
+
+    // With nested .node structure, find details within the node
+    const node = line.closest('.node')
+    const details = node?.querySelector(':scope > .details')
+
+    if (nowExpanded) {
+      if (details) show(details)
+      // Both sections can have children
+      showDescendantsRespectingExpanded(id, state.expanded, section)
+      // LIN-442: fetch this node's (and any now-visible expanded descendants')
+      // lazy detail blocks.
+      loadVisibleLazyDetails(node)
+    } else {
+      if (details) hide(details)
+      // Both sections can have children
+      getDescendants(id, section).forEach(hide)
+    }
+
+    const toggle = line.querySelector('.toggle')
+    if (toggle) toggle.textContent = nowExpanded ? '▼' : '▶'
+
+    // LIN-566: aria-expanded is owned here so mouse click, arrow click, and
+    // keyboard activation all announce the same state.
+    if (line.hasAttribute('aria-expanded')) {
+      line.setAttribute('aria-expanded', String(nowExpanded))
+    }
+  }
+
+  // Handle project header collapse/expand
+  function handleProjectHeaderClick(header) {
+    const project = header.closest('.project')
+    const projectId = project.dataset.id
+    toggleInArray(state.collapsedProjects, projectId)
+    persistState(state)
+
+    const isCollapsed = state.collapsedProjects.includes(projectId)
+
+    if (isCollapsed) {
+      // Hide all project content (including .node containers)
+      project.querySelectorAll('.node, .project-description, .project-meta, .completed-toggle, [data-completed-for], .project-controls')
+        .forEach(hide)
+    } else {
+      // Show project description, meta, and completed toggle
+      show(project.querySelector('.project-description'))
+      show(project.querySelector('.project-meta'))
+      show(project.querySelector('.completed-toggle'))
+      showControlLine(project)
+
+      // Show top-level nodes (but keep them collapsed unless explicitly expanded)
+      // Nodes are inside a .tree wrapper (not the completed one). LIN-4119: every incomplete tree, so the rows a fold
+      // fetched (a tree of their own) come back on expand, not only the page's first tree.
+      const incompleteNodes = [...project.querySelectorAll(':scope > .tree:not([data-completed-for])')]
+        .flatMap(tree => [...tree.querySelectorAll(':scope > .node')])
+      incompleteNodes.forEach(node => {
+        show(node)
+        const nodeId = node.dataset.id
+        // Show details and children only if this task is expanded
+        if (nodeId && isExpanded(state.expanded, nodeId, 'project')) {
+          const details = node.querySelector(':scope > .details')
+          if (details) show(details)
+          showDescendantsRespectingExpanded(nodeId, state.expanded, 'project')
+          const toggle = node.querySelector('.line .toggle')
+          if (toggle) toggle.textContent = '▼'
+        }
+      })
+
+      // Completed section: only show if in hideCompleted (which tracks "shown" projects)
+      const completedSection = project.querySelector('[data-completed-for]')
+      if (completedSection && state.hideCompleted.includes(projectId)) {
+        show(completedSection)
+        // Show top-level completed nodes
+        completedSection.querySelectorAll(':scope > .node').forEach(node => {
+          show(node)
+          const nodeId = node.dataset.id
+          // Show details and children only if expanded
+          if (nodeId && isExpanded(state.expanded, nodeId, 'project')) {
+            const details = node.querySelector(':scope > .details')
+            if (details) show(details)
+            showDescendantsRespectingExpanded(nodeId, state.expanded, 'project')
+          }
+        })
+      }
+    }
+
+    setArrow(projectNameOf(project), !isCollapsed)
+
+    // LIN-442: when a project is re-expanded, hydrate detail blocks for any of
+    // its now-visible expanded nodes.
+    if (!isCollapsed) loadVisibleLazyDetails(project)
+  }
+
+  // ==========================================================================
+  // Delegated click handler - replaces individual event listeners
+  // ==========================================================================
+  // LIN-3833: "Got it" on Home's copy-first card dismisses it for good; the card is removed at once. The
+  // button is bound directly, because the card is server-rendered once per page.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindCopyFirstCardDismiss)
+  else bindCopyFirstCardDismiss()
+
+  // Using event delegation: one listener on document handles all interactive
+  // elements. Order matters - check more specific selectors first.
+  document.addEventListener('click', (e) => {
+    // 1. Description toggle (show more/less) - must check before .project-description
+    if (e.target.closest('.desc-toggle')) {
+      e.stopPropagation()
+      const container = e.target.closest('.project-description')
+      const truncated = container.querySelector('.desc-truncated')
+      const full = container.querySelector('.desc-full')
+      truncated.classList.toggle('hidden')
+      full.classList.toggle('hidden')
+      return
+    }
+
+    // 1b. Issue description toggle (show more/less with markdown) - LIN-156
+    if (e.target.closest('.issue-desc-toggle')) {
+      e.stopPropagation()
+      const container = e.target.closest('.issue-description')
+      if (!container) return
+
+      const truncated = container.querySelector('.desc-truncated')
+      const full = container.querySelector('.desc-full')
+      const fullContent = container.querySelector('.desc-full-content')
+
+      // Render markdown on first expansion
+      if (fullContent && !fullContent.dataset.rendered && container.dataset.rawDesc) {
+        if (!renderDescriptionMarkdown(fullContent, container.dataset.rawDesc, container.dataset.urlKey)) {
+          // Decode failed: the error is in the full view, which opens now.
+          truncated.classList.toggle('hidden')
+          full.classList.toggle('hidden')
+          return
+        }
+      }
+
+      truncated.classList.toggle('hidden')
+      full.classList.toggle('hidden')
+      return
+    }
+
+    const detailToggle = e.target.closest('.detail-toggle')
+    if (detailToggle) {
+      e.stopPropagation()
+      const toggleType = detailToggle.dataset.toggle // a fold: 'description', 'comments', 'attachments' or 'sessions'
+      const detailsContainer = detailToggle.closest('.details')
+      const content = detailsContainer?.querySelector(`[data-content="${toggleType}"]`)
+
+      if (content && detailsContainer) {
+        const isHidden = content.classList.toggle('hidden')
+        // Update arrow: ▶ when collapsed, ▼ when expanded
+        detailToggle.textContent = detailToggle.textContent.replace(
+          isHidden ? '▼' : '▶',
+          isHidden ? '▶' : '▼'
+        )
+
+        // LIN-156: Load comments on first expand
+        if (toggleType === 'comments' && !isHidden && !content.dataset.loaded) {
+          loadComments(detailToggle, content)
+        }
+
+        // LIN-4024: Home's description renders its markdown on first open, never a raw preview.
+        if (toggleType === 'description') {
+          const home = content.querySelector('.home-description')
+          if (home && !home.dataset.rendered) renderDescriptionMarkdown(home, home.dataset.rawDesc, home.dataset.urlKey)
+        }
+
+        // LIN-652: Attachments gallery is server-rendered (images already point
+        // at the /api/image relay with loading="lazy", so the bytes load when the
+        // section becomes visible). On first expand we only wire per-image error
+        // fallbacks — no fetch path of our own.
+        if (toggleType === 'attachments' && !isHidden && !content.dataset.loaded) {
+          initAttachmentImages(content)
+        }
+
+        // LIN-522: Lazy-mount the shared Context / Sessions sections on
+        // first expand (mirrors the swipe accordion's placeholder pattern).
+        if (
+          (toggleType === 'context' || toggleType === 'sessions') &&
+          !isHidden &&
+          !content.dataset.loaded
+        ) {
+          loadLazySection(toggleType, detailToggle, content)
+        }
+      }
+      return
+    }
+
+    // 3. Toggle arrow click (expand/collapse children)
+    const toggle = e.target.closest('.toggle')
+    if (toggle) {
+      e.stopPropagation()
+      toggleItem(toggle.closest('[data-id]'))
+      return
+    }
+
+    // 4. Line click (expand issue details) - skip if clicking a link
+    const line = e.target.closest('.line.expandable')
+    if (line && !e.target.closest('a')) {
+      toggleItem(line)
+      return
+    }
+
+    // 6. Completed toggle click
+    const completedToggle = e.target.closest('.completed-toggle')
+    if (completedToggle) {
+      const projectId = completedToggle.dataset.projectId
+      toggleInArray(state.hideCompleted, projectId)
+      persistState(state)
+      const isShown = state.hideCompleted.includes(projectId)
+      const section = document.querySelector(`[data-completed-for="${projectId}"]`)
+      setHidden(section, !isShown)
+      completedToggle.textContent = isShown
+        ? 'hide completed'
+        : `show ${completedToggle.dataset.count} completed`
+      return
+    }
+
+    // LIN-4119: a click on the header's Add task link is the link's own. It returns before the header branch, so the
+    // project neither collapses nor saves collapsed state before the page navigates.
+    if (e.target.closest('.add-task-link')) return
+
+    // 7. Project header click (collapse project)
+    const header = e.target.closest('.project-header')
+    if (header) {
+      handleProjectHeaderClick(header)
+      return
+    }
+
+    // 8. Home's desk section header click (LIN-4113: Running and recently moved, Up next). LIN-4709: Waiting on you's header
+    // is its own button, bound in initWaitingOnYou, and saves nothing.
+    const deskHeader = e.target.closest('.running-header, .up-next-header')
+    const deskSection = deskHeader ? deskSectionOf(deskHeader) : null
+    if (deskSection) {
+      state[deskSection.key] = !state[deskSection.key]
+      persistState(state)
+      setHidden(deskHeader.parentElement.querySelector(deskSection.body), state[deskSection.key])
+      setArrow(deskHeader, !state[deskSection.key])
+      return
+    }
+  })
+
+  // LIN-566: keyboard activation for expandable rows. Mirrors the click
+  // delegation above — Enter/Space on a focused .line.expandable (or its .toggle
+  // arrow) routes through the same toggleItem path, so all input modalities stay
+  // in sync. Space is prevented from scrolling the page.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return
+
+    const row = e.target.closest('.line.expandable')
+    if (!row) return
+    // Let links and form controls inside the row handle their own keys.
+    if (e.target.closest('a, button, input, textarea, select')) return
+
+    e.preventDefault()
+    toggleItem(row)
+  })
+}
+
+// initFilterLine() (team/assignee selectors) lives in common.js so the
+// filters work on every page that draws them — LIN-288.
+
+// ==========================================================================
+// Prompt Generation for Labels
+// ==========================================================================
+
+/**
+ * Initialize the page-wide prompt handlers (copy / download / dispatch). These
+ * still serve the periodical Mint, Mint + Autopilot and Setup Prompt containers
+ * (LIN-2944 P1 F1); the opened-task surface is now the shared PromptSection.
+ */
+function initPrompts() {
+  bindPromptControls(document)
+}
+
+// LIN-3401: ticket text is rendered into this same document (descriptions,
+// comments) and keeps `class`, so a page-wide `closest('.prompt-copy')` listener
+// would let a look-alike act as the control. Each control is instead bound
+// directly to the button Harbour created. Prompt containers are server-rendered
+// (periodical rows, Setup Prompt) or arrive inside a lazy `.details` fragment
+// (loadDetails), so this runs at load and again on every injected fragment. A
+// container inside a markdown sink is ticket text, never Harbour's: skipped.
+const MARKDOWN_SINK = '.desc-full, .desc-truncated, .comment-body'
+const boundControls = new WeakSet()
+
+function bindPromptControls(root) {
+  const controls = [
+    ['.prompt-copy', handleCopyClick],
+    ['.prompt-download', handleDownloadClick],
+    ['.prompt-dispatch', handleDispatchClick]
+  ]
+  root.querySelectorAll('.prompt-container').forEach((container) => {
+    if (container.parentElement?.closest(MARKDOWN_SINK)) return
+    for (const [selector, handler] of controls) {
+      container.querySelectorAll(`.prompt-actions ${selector}`).forEach((btn) => {
+        // Only a button whose nearest container is this one (no nesting tricks).
+        if (btn.closest('.prompt-container') !== container || boundControls.has(btn)) return
+        boundControls.add(btn)
+        btn.addEventListener('click', handler)
+      })
+    }
+  })
+}
+
+// Copy button click
+async function handleCopyClick(e) {
+  const copyBtn = e.currentTarget
+
+  e.preventDefault()
+  e.stopPropagation()
+
+  // LIN-191: Ignore clicks on disabled buttons
+  if (copyBtn.disabled) return
+
+  const promptContainer = copyBtn.closest('.prompt-container')
+  const promptText = promptContainer?.querySelector('.prompt-text')
+  if (!promptText) return
+
+  // Use raw markdown from data attribute, fall back to textContent
+  // Strip any backtick code fences the AI may have wrapped the prompt in
+  let textToCopy = stripCodeBlockFences(promptText.dataset.rawPrompt || promptText.textContent)
+  const urlKey = promptContainer.dataset.urlKey || promptContainer.closest('[data-url-key]')?.dataset.urlKey
+
+  try {
+    // Append the proxy block (if +proxy is on) inside the try so a failed
+    // token mint surfaces as "failed" instead of silently copying a bare prompt.
+    // LIN-3079: a container marked data-proxy-force (home/Autopilot, periodical
+    // Mint+Autopilot) forces the append regardless of the +proxy toggle.
+    const forceProxy = promptContainer.dataset.proxyForce === 'true'
+    textToCopy = await maybeAppendProxyBlock(textToCopy, urlKey, { force: forceProxy })
+    await navigator.clipboard.writeText(textToCopy)
+    const originalText = copyBtn.textContent
+    copyBtn.textContent = 'copied!'
+    setTimeout(() => {
+      copyBtn.textContent = originalText
+    }, 1500)
+  } catch (error) {
+    console.error('Failed to copy:', error)
+    // LIN-3136: say why (e.g. a driver copy refused for a non-owner), not just 'failed'.
+    if (typeof window.toast === 'function') window.toast(error.message, { type: 'error' })
+    copyBtn.textContent = 'failed'
+    setTimeout(() => {
+      copyBtn.textContent = 'copy'
+    }, 1500)
+  }
+}
+
+// Handle download button clicks — mirrors copy, but writes the prompt to a
+// .md file instead of the clipboard (LIN-316). Retro/epic prompts can exceed
+// clipboard practicality, so a download is the escape hatch. The file MUST
+// byte-match what copy yields, so we apply the same fence-strip + +proxy block.
+async function handleDownloadClick(e) {
+  const downloadBtn = e.currentTarget
+
+  e.preventDefault()
+  e.stopPropagation()
+
+  if (downloadBtn.disabled) return
+
+  const promptContainer = downloadBtn.closest('.prompt-container')
+  const promptText = promptContainer?.querySelector('.prompt-text')
+  if (!promptText) return
+
+  let textToDownload = stripCodeBlockFences(promptText.dataset.rawPrompt || promptText.textContent)
+  const urlKey = promptContainer.dataset.urlKey || promptContainer.closest('[data-url-key]')?.dataset.urlKey
+  const promptName = promptContainer.querySelector('.prompt-name')?.textContent || 'prompt'
+  // Identifier lives on the issue's tree line, not the prompt container.
+  const identifier = promptContainer.closest('.node')?.querySelector('.line')?.dataset.identifier || ''
+
+  try {
+    // Append the proxy block (if +proxy is on) inside the try so a failed
+    // token mint surfaces as "failed" instead of silently saving a bare prompt.
+    // LIN-3079: honour data-proxy-force (home/Autopilot, periodical
+    // Mint+Autopilot) so the downloaded .md always carries the forced block.
+    const forceProxy = promptContainer.dataset.proxyForce === 'true'
+    textToDownload = await maybeAppendProxyBlock(textToDownload, urlKey, { force: forceProxy })
+    PromptSection.downloadMarkdown(textToDownload, buildPromptFilename(identifier, promptName))
+    const originalText = downloadBtn.textContent
+    downloadBtn.textContent = 'saved!'
+    setTimeout(() => {
+      downloadBtn.textContent = originalText
+    }, 1500)
+  } catch (error) {
+    console.error('Failed to download:', error)
+    // LIN-3136: say why (e.g. a driver copy refused for a non-owner), not just 'failed'.
+    if (typeof window.toast === 'function') window.toast(error.message, { type: 'error' })
+    downloadBtn.textContent = 'failed'
+    setTimeout(() => {
+      downloadBtn.textContent = 'download'
+    }, 1500)
+  }
+}
+
+// Dispatch button click
+async function handleDispatchClick(e) {
+  const dispatchBtn = e.currentTarget
+
+  e.preventDefault()
+  e.stopPropagation()
+
+  // LIN-191: Ignore clicks on disabled buttons
+  if (dispatchBtn.disabled) return
+
+  const promptContainer = dispatchBtn.closest('.prompt-container')
+  const promptText = promptContainer?.querySelector('.prompt-text')
+  const promptNameEl = promptContainer?.querySelector('.prompt-name')
+  if (!promptText) return
+
+  // Get the prompt content, stripping any backtick code fences
+  let prompt = stripCodeBlockFences(promptText.dataset.rawPrompt || promptText.textContent)
+  const promptName = promptNameEl?.textContent || 'Prompt'
+
+  // Read target from button's data-target attribute (defaults to 'cli')
+  const target = dispatchBtn.dataset.target || 'cli'
+  const originalLabel = dispatchBtn.textContent
+
+  // Get issue ID and workspace URL key. The surviving page-wide containers
+  // are the periodical Mint / Mint+Autopilot and Setup Prompt rows, which are
+  // issue-less (`renderPromptContainer` emits no `data-prompt-for`), so a
+  // missing id resolves to `issueless: true` below.
+  const issueId = promptContainer.dataset.promptFor
+  const urlKey = promptContainer.dataset.urlKey ||
+    promptContainer.closest('[data-url-key]')?.dataset.urlKey
+
+  if (!urlKey) {
+    console.error('No workspace URL key found for dispatch')
+    dispatchBtn.textContent = 'failed'
+    setTimeout(() => { dispatchBtn.textContent = originalLabel }, 1500)
+    return
+  }
+
+  // Get issue context from the DOM. The .line carries data-id and
+  // data-identifier; the surrounding .node wrapper shares data-id, so query
+  // the line specifically to read the identifier (the pipeline-loops join key).
+  const lineEl = issueId ? document.querySelector(`.line[data-id="${issueId}"]`) : null
+  const issueTitle = lineEl?.querySelector('.title, .title-dim')?.textContent || null
+  const issueIdentifier = lineEl?.dataset.identifier || null
+
+  // LIN-3242 (LIN-3126 §4): read the row's own provider stamp so the dispatch
+  // is resolved against the provider it came from. The lazy `.details` wrapper
+  // carries `data-source` (render.js), present in the DOM even before expansion.
+  const detailsEl = promptContainer.closest('.details')
+  const issueSource = detailsEl?.dataset.source || undefined
+
+  // Explicit kind for meta-loops (e.g. Autopilot) — set on the container by
+  // its fetch handler; absent for ordinary prompts, where the server derives
+  // kind from promptName.
+  const kind = promptContainer.dataset.kind || undefined
+  // Periodical-template join key (LIN-1825): set on the container by
+  // renderPeriodicalNode's data-periodical-id, absent for ordinary prompts.
+  const periodicalId = promptContainer.dataset.periodicalId || undefined
+
+  // LIN-1279: surfaces whose prompt REQUIRES workspace-API proxy context (the
+  // Mint + Autopilot periodical variant, whose tail calls the kickoff endpoint)
+  // mark their container with data-proxy-force. It forces attachProxy on regardless
+  // of the +proxy toggle, so the dispatched agent always receives a proxy token.
+  const proxyForce = promptContainer.dataset.proxyForce === 'true'
+
+  // LIN-345: some rows that share this handler are issue-less by design — the
+  // synthetic Periodicals group (kind=periodical) dispatches a template prompt
+  // with no Linear issue behind it, so no data-prompt-for / data-identifier is
+  // present and issueId resolves to undefined. Opt out of the issue-link
+  // contract explicitly (mirroring the custom-prompt page) rather than passing
+  // an `issue` object full of null fields, which dispatchPrompt rejects.
+  const issueless = !issueId
+
+  try {
+    dispatchBtn.textContent = 'sending...'
+
+    // Proxy-context appending is now handled internally by dispatchPrompt()
+    // (LIN-1137). The exec controls still live in the dispatch options panel.
+
+    const { model, harness } = window.readDispatchExecControls(dispatchBtn.closest('.prompt-options'))
+
+    await dispatchPrompt({
+      urlKey,
+      prompt,
+      promptName,
+      ...(issueless
+        ? { issueless: true }
+        : { issue: { id: issueId, identifier: issueIdentifier, title: issueTitle, source: issueSource } }),
+      target,
+      kind,
+      periodicalId,
+      model,
+      harness,
+      proxyForce
+    })
+
+    dispatchBtn.textContent = 'dispatched!'
+    dispatchBtn.classList.add('dispatched')
+
+    setTimeout(() => {
+      dispatchBtn.textContent = originalLabel
+      dispatchBtn.classList.remove('dispatched')
+    }, 1500)
+  } catch (error) {
+    console.error('Failed to dispatch:', error)
+    // LIN-3136: say why (e.g. a driver copy refused for a non-owner), not just 'failed'.
+    if (typeof window.toast === 'function') window.toast(error.message, { type: 'error' })
+    dispatchBtn.textContent = 'failed'
+    setTimeout(() => {
+      dispatchBtn.textContent = originalLabel
+    }, 1500)
+  }
+}
+
+// =============================================================================
+// Dispatch Disclosure Initialization — LIN-1137
+// =============================================================================
+//
+// The server formerly rendered dispatch toggle + target buttons inline, then
+// initDispatchExecControls injected model/harness controls separately — a
+// fragile two-step pattern. Now the server emits placeholder divs
+// (.dispatch-disclosure-placeholder), and this function scans them and injects
+// the shared window.renderDispatchDisclosure() output, which composes the full
+// disclosure (toggle, exec controls, and target buttons) in one call.
+// Replaces the old initDispatchExecControls() (LIN-1096).
+
+/**
+ * Scans `.dispatch-disclosure-placeholder` elements under `root` and replaces
+ * each with window.renderDispatchDisclosure() output. Re-running is safe:
+ * placeholders are replaced, so subsequent passes find nothing to do.
+ *
+ * Periodical rows render their placeholders eagerly in the static HTML, so the
+ * initial document-wide pass at load covers those. Every other issue's detail
+ * block (including its prompt/recommend/autopilot dispatch panels) is fetched
+ * lazily on first expand (LIN-442) — loadDetails() re-runs this scoped to the
+ * freshly injected `.details` subtree.
+ *
+ * @param {ParentNode} [root=document] - Subtree to scan
+ */
+function initDispatchDisclosures(root) {
+  (root || document).querySelectorAll('.dispatch-disclosure-placeholder').forEach((placeholder) => {
+    const idPrefix = placeholder.dataset.disclosurePrefix;
+    const isLocalhost = placeholder.dataset.localhost === 'true';
+    placeholder.insertAdjacentHTML('afterend', window.renderDispatchDisclosure({ idPrefix, isLocalhost }));
+    placeholder.remove();
+  });
+  // The dispatch buttons were just created here: bind them (LIN-3401).
+  bindPromptControls(root || document);
+}
+
+// =============================================================================
+// Feature Toggle AJAX (Settings Page)
+// =============================================================================
+
+/**
+ * Initialize AJAX-based feature toggle saves on the settings page.
+ * Intercepts form submissions, POSTs via fetch, and updates UI inline
+ * without a full page reload. Falls back to standard form POST on error.
+ */
+function initFeatureToggles() {
+  // LIN-3889: selected by data attributes and role, not style classes. Scoped under [data-feature]
+  // because app.js loads on 11 renderers and only Settings' switch rows carry it; the +proxy JSON
+  // switch is excluded by its form (data-settings-json), which settings.js handles.
+  const toggleBtns = document.querySelectorAll('[data-feature] form:not([data-settings-json]) [role="switch"]')
+  if (!toggleBtns.length) return // Not on settings page
+
+  // LIN-3401: bound to the buttons the settings page rendered, at load.
+  toggleBtns.forEach((btn) => btn.addEventListener('click', async (e) => {
+    e.preventDefault()
+    const form = btn.closest('form')
+    if (!form) return
+
+    // Prevent rapid double-clicks from causing race conditions
+    if (btn.disabled) return
+    btn.disabled = true
+
+    try {
+      // on401:false — auth failures fall through to the catch (which redirects
+      // to /logout for both 401 and 403); other non-2xx/network errors fall back
+      // to a full form POST so the server can render the error.
+      const data = await window.api(form.action, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: new URLSearchParams(new FormData(form)),
+        on401: false
+      })
+
+      // Server returns JSON for AJAX requests: { ok, feature, enabled }
+      if (!data || !data.ok) {
+        form.submit()
+        return
+      }
+
+      // The hidden input carried the state just saved; paint the switch to it.
+      const featureLine = btn.closest('[data-feature]')
+      const hiddenEnabled = form.querySelector('input[name="enabled"]')
+      paintFeatureSwitch(btn, hiddenEnabled, hiddenEnabled.value === 'true')
+
+      // Show inline ✓ feedback
+      if (featureLine) {
+        let feedback = featureLine.querySelector('.save-feedback')
+        if (!feedback) {
+          feedback = document.createElement('span')
+          feedback.className = 'save-feedback'
+          featureLine.appendChild(feedback)
+          feedback.textContent = '✓'
+        }
+        // Force a DOM reflow between removing and re-adding the class so
+        // the CSS opacity transition restarts even on rapid successive saves
+        feedback.classList.remove('visible')
+        void feedback.offsetWidth
+        feedback.classList.add('visible')
+        setTimeout(() => feedback.classList.remove('visible'), 1500)
+      }
+
+      // Changes for just you apply at once, with Undo (LIN-3846). The Undo is the
+      // same switch, clicked again; `undoing` stops that click offering another.
+      if (featureLine && btn.dataset.undoing !== '1') {
+        addInlineUndo(featureLine, btn)
+      }
+      delete btn.dataset.undoing
+    } catch (err) {
+      // Auth failure — redirect to re-authenticate (covers 401 and 403).
+      if (err.status === 401 || err.status === 403) {
+        window.signOutAndLeave('/')
+        return
+      }
+      // Validation / server / network error — fall back to standard form POST.
+      console.warn('Feature toggle AJAX failed, falling back to form POST:', err)
+      form.submit()
+    } finally {
+      btn.disabled = false
+    }
+  }))
+}
+
+/**
+ * Set every part of a Features switch's state at once (LIN-3919): the on/off classes, the
+ * "● on / ○ off" text, aria-checked (the switch has role="switch", so this is what a screen
+ * reader announces) and the hidden `enabled` input, which holds the opposite so the next click,
+ * or its Undo, saves the flip. Painting all four here is what keeps any one from falling
+ * behind what the switch shows. The +proxy switch paints the same way in settings.js
+ * (initJsonToggles' `paint`).
+ */
+function paintFeatureSwitch(btn, hiddenEnabled, on) {
+  btn.classList.toggle('toggle-on', on)
+  btn.classList.toggle('toggle-off', !on)
+  btn.setAttribute('aria-checked', on ? 'true' : 'false')
+  const stateSpan = btn.querySelector('.toggle-state')
+  if (stateSpan) stateSpan.textContent = on ? '● on' : '○ off'
+  hiddenEnabled.value = on ? 'false' : 'true'
+}
+
+/**
+ * A short-lived inline "Undo" beside a just-changed switch (LIN-3846). No popup:
+ * it sits in the row, re-fires the same switch, and goes away after a few
+ * seconds. Bound to the element Harbour rendered (LIN-3401), never by class.
+ */
+function addInlineUndo(row, switchBtn) {
+  const existing = row.querySelector('[data-settings-undo]')
+  if (existing) existing.remove()
+  const undo = document.createElement('button')
+  undo.type = 'button'
+  undo.setAttribute('data-settings-undo', '')
+  undo.textContent = 'Undo'
+  undo.setAttribute('data-testid', 'settings-undo-inline')
+  const timer = setTimeout(() => undo.remove(), 6000)
+  undo.addEventListener('click', () => {
+    clearTimeout(timer)
+    undo.remove()
+    switchBtn.dataset.undoing = '1'
+    switchBtn.click()
+  })
+  row.appendChild(undo)
+}
+
+// ==========================================================================
+// Footer AI status helpers
+// ==========================================================================
+
+/**
+ * Fill the footer model indicator with the workspace's configured LLM model.
+ * @param {string} modelName - Friendly model name (e.g. 'GPT-5.4 Mini')
+ */
+function updateFooterModel(modelName) {
+  const el = document.querySelector('[data-ai-model]')
+  if (!el || !modelName) return
+  el.textContent = modelName
+  el.title = `Workspace model: ${modelName}`
+}
+
+// Polling cleanup on page unload is common.js's: the rulings badge (LIN-1728 review F7) and the frame's queue count
+// (LIN-4562) register their own. LIN-4568: app.js's queue poll went with the old bar's badge.
+
+/**
+ * Get the workspace urlKey from the footer settings link.
+ * @returns {string|null} The workspace urlKey or null
+ */
+function getUrlKeyFromFooter() {
+  const footerStatus = document.querySelector('.footer-ai-status[data-ai-source="free"]')
+  if (!footerStatus) return null
+  const href = footerStatus.getAttribute('href') || ''
+  const match = href.match(/\/workspace\/([^/]+)\/settings/)
+  return match ? match[1] : null
+}
+
+/**
+ * Initialize footer AI status on page load.
+ * Fetches the recommend/status endpoint for the workspace's configured model
+ * name, and (when the settings usage slot is present) S1's own-counts run-quota
+ * endpoint for the free tier's runs-per-day allowance (LIN-3239). The retired
+ * daily prompt quota is never shown.
+ */
+async function initFreeTierStatus() {
+  // Check for any element the status fetch can populate
+  const settingsUsage = document.querySelector('[data-free-tier-usage]')
+  const modelEl = document.querySelector('[data-ai-model]')
+  if (!settingsUsage && !modelEl) return
+
+  // Get urlKey from footer link or current page URL
+  let urlKey = getUrlKeyFromFooter()
+  if (!urlKey) {
+    const pathMatch = window.location.pathname.match(/\/workspace\/([^/]+)/)
+    urlKey = pathMatch ? pathMatch[1] : null
+  }
+  if (!urlKey) return
+
+  // on401:false — a background status fetch must not sign the person out.
+  try {
+    const data = await window.api(`/workspace/${encodeURIComponent(urlKey)}/api/recommend/status`, { on401: false })
+    if (data && data.modelName) updateFooterModel(data.modelName)
+  } catch (e) {
+    // Silently fail - the model indicator shows its default
+  }
+
+  if (!settingsUsage) return
+  try {
+    // LIN-3239: the allowance is runs per account per UTC day, read from the
+    // session account's own quota (never instance-wide). `limited:false` (not
+    // free tier, or no attributable account) means no daily run cap.
+    const quota = await window.api(`/workspace/${encodeURIComponent(urlKey)}/api/dispatch/quota`, { on401: false })
+    if (quota && quota.limited && quota.runsUsed != null
+      && typeof quota.remaining === 'number' && typeof quota.limit === 'number') {
+      settingsUsage.textContent = `${quota.remaining} of ${quota.limit} runs left today`
+    } else {
+      settingsUsage.textContent = 'No daily run limit'
+    }
+  } catch (e) {
+    settingsUsage.textContent = 'Unable to load usage'
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  init()
+  // initFilterLine() runs from common.js's DOMContentLoaded handler (LIN-288);
+  // initRulingsBadge() runs from there too now (LIN-1728 review F7). LIN-4563: the in-page search panel (initSearch)
+  // retired; search is the rail's form and the search page (lib/components/frame.js, lib/render-search.js).
+  initWaitingOnYou()
+  // LIN-4707: Home's shell fills from the full page (after Waiting, so the owner's placement shares the desk).
+  initHomeFill()
+  // LIN-4650: on Home, the rail's field also filters the drawn rows in place (after Waiting, so its live region exists).
+  initHomeFilter()
+  initPrompts()
+  initDispatchDisclosures()
+  initFeatureToggles()
+  initFreeTierStatus()
+  // +proxy toggle is wired by window.ProxyToggle.init() in common.js (LIN-525)
+})
+
+// Test seams (LIN-4463 piece 5): the functions the suites drive. Nothing in the page reads these.
+export { homePromptOpts, mountHomePromptSections, mergeHomeRowOpts, syncWaitingSection, setWaitingExpanded, homeFullUrl, isFullHomeDocument }

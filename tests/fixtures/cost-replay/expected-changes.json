@@ -1,0 +1,280 @@
+{
+  "note": "LIN-4177: the change list. Each entry names one intended difference from the baseline goldens: a=cap (LIN-4148), b=horizon straddler credited to its true issue, c=true base kind, d=incomplete lineages show no figure. LIN-4178 adds the KPI path and run page: d also reaches S11, S12 and S13 (the same narrow incomplete rule, and the S12/S13 display fixes). Anything else that differs is a defect (W9). The workerSessions[].dispatchedAt decision is option (ii): the fetched earliest member's time is kept (no entry: no replay line moves). The S11 baseline was re-recorded at 9e397e6b over the horizon-filtered rows /kpis actually reads (LIN-4178): the first golden was recorded on unfiltered rows. LIN-4179 adds the calls population: S2 and S3 stop counting a null call cost as $0 (d): the priced sum keeps its value ($0.33), and the unpriced count (2) and the withheld total (totalUsd null) say so. S4 is value-identical (no entry: the scan estimate is S7's scan typicalUsd, shaped as before). S1's appCalls wire, S7, and every other surface are unchanged by LIN-4179. LIN-4404 adds g=task-life (/cost/:identifier reads a task's whole life, not the 30-day window; lib/read-horizon.js): S1's window reads { days: null, appCallsSince: null, scope: 'task-life' }; the horizon straddlers (corpus cases 4, 7, 16, 17) read their founders, older than 30 days, so each session's dispatchedAt is its founder's and LIN-8's opencode lineage is complete and priced (1.1, not withheld); LIN-42's 60-day-old call (c5, $0.90) joins its appCalls and totalUsd. Entries a, b and d below whose value moved say so. The over-cap fillers (cases 20-21) sit inside 30 days and do not move. S2 to S13 (the reporting windows) do not move. goldens.json stays the 9e397e6b baseline: re-recording it would erase this ledger. LIN-4504 adds h=plan records: the effort read-out's plan-review gate is read from records (a plan-review finding about the issue's plan records), not a description line, so S10's notes change: gateFieldsUnavailable (the description-read caveat) goes, planRecordsCoverage (not measured before the plan records) comes, and reviewGateDueHonoured names the records reader. LIN-4540 adds j=the scan retired: S4 (Observation's scan estimate) is no longer replayed, so it is absent from the replay. LIN-4622 adds k=the step-state rule on the run page: S13's steps read their state from the rule (state and words replace status and terminalStatus; every value is unchanged but implementation#16, a quiet worker under an ended run, which now reads stopped), and the view carries runState. No figure moves. LIN-4717 adds l=what the step used, and its setup: each S13 step's model is the model its fold reports using (lib/cost-read.js lineageFigureOf, fold.last.model; was the dead [started] reading, always null), its tier follows from that model, and each step gains used (the fold's effort and tokens, tokens withheld when the cost is, and the loop the figure sits on), setup and launches (its launches' [setup] posts: none in the corpus, so null and 0) and machine (the taking key's name: none in the corpus, so null). No figure moves.",
+  "changes": [
+    {
+      "path": "S1.LIN-99.body.workerSessions.P",
+      "change": "a",
+      "reason": "Cap variant (LIN-4148): P's founder is on LIN-42; LIN-99 is a follow-up. P is credited to LIN-42 only."
+    },
+    {
+      "path": "S1.LIN-42.body.workerSessions.st",
+      "change": "b",
+      "reason": "Horizon straddler (LIN-4148): st's founder is on LIN-42 and is older than the window; the in-window follow-up is on LIN-99. st is credited to LIN-42. LIN-4404 (g): its founder (40 days old) is now fetched, so the session's dispatchedAt is the founder's, not the in-window follow-up's."
+    },
+    {
+      "path": "S1.LIN-99.body.workerSessions.st",
+      "change": "b",
+      "reason": "The same straddler leaves LIN-99."
+    },
+    {
+      "path": "S1.LIN-42.body.pricedUsd",
+      "change": "a/b",
+      "reason": "LIN-42 gains st's 4.00 (b). LIN-4404 (g): unchanged by the task-life read (51.02); st's founder is now fetched, but the lineage's last running total (4.00) is still the one counted."
+    },
+    {
+      "path": "S1.LIN-42.body.totalUsd",
+      "change": "a/b",
+      "reason": "As pricedUsd: LIN-42's total gains st's 4.00 (b). LIN-4404 (g): also gains call c5 ($0.90, 60 days old), now inside the task-life read: 51.92."
+    },
+    {
+      "path": "S1.LIN-99.body.pricedUsd",
+      "change": "a/b",
+      "reason": "LIN-99 loses P's 7.00 (a) and st's 4.00 (b)."
+    },
+    {
+      "path": "S1.LIN-99.body.totalUsd",
+      "change": "a/b",
+      "reason": "As pricedUsd for LIN-99."
+    },
+    {
+      "path": "S1.LIN-8.body.pricedUsd",
+      "change": "d",
+      "reason": "LIN-8's opencode founder is older than the window and dropped; the in-window opencode delta alone was a silent partial. It is now incomplete, so it is not priced. LIN-4404 (g): the founder is now fetched (the task-life read), so the lineage is complete and is priced at its whole-life 1.10 (the 0.70 founder delta + the 0.40 in-window delta). Neither the old partial 0.40 nor withheld."
+    },
+    {
+      "path": "S1.LIN-8.body.totalUsd",
+      "change": "d",
+      "reason": "Incomplete: null, not the partial 0.40. LIN-4404 (g): complete, so 1.10 (see pricedUsd)."
+    },
+    {
+      "path": "S1.LIN-8.body.workerSessions.so.costUsd",
+      "change": "d",
+      "reason": "The incomplete lineage shows no figure. LIN-4404 (g): complete, so it shows its whole-life 1.10."
+    },
+    {
+      "path": "S5.jobs.implementation",
+      "change": "c/d",
+      "reason": "st's true base kind is implementation (c): it moves from review. so is now incomplete, so it is unpriced here (d)."
+    },
+    {
+      "path": "S5.jobs.review",
+      "change": "c",
+      "reason": "st's true base kind is implementation, not review (c)."
+    },
+    {
+      "path": "S6.implementation",
+      "change": "c/d",
+      "reason": "Typical cost per model: st joins sonnet's runs (c); so leaves qwen's priced runs (d)."
+    },
+    {
+      "path": "S6.review",
+      "change": "c",
+      "reason": "st leaves review (c)."
+    },
+    {
+      "path": "S8",
+      "change": "c/d",
+      "reason": "Priced spend by effective model: st's 4.00 moves from opus (review) to sonnet (implementation) (c); so's 0.40 leaves the priced sum (d)."
+    },
+    {
+      "path": "S9.implementation",
+      "change": "c/d",
+      "reason": "Decision panel's implementation job: as S5 and S6 (c, d)."
+    },
+    {
+      "path": "S9.review",
+      "change": "c",
+      "reason": "Decision panel's review job: st leaves it (c)."
+    },
+    {
+      "path": "S10.perKind.implementation",
+      "change": "b/c/d",
+      "reason": "Effort read-out, implementation kind: st is a session of this kind (b, c); so is incomplete, its cost is unpriced (d)."
+    },
+    {
+      "path": "S10.perKind.review",
+      "change": "c",
+      "reason": "st leaves the review kind (c)."
+    },
+    {
+      "path": "S11.pricedTicketCount",
+      "change": "d",
+      "reason": "LIN-4178 (note 1): the done opencode straddler LIN-8 (a founder older than the window, its in-window delta alone) is incomplete under the narrow rule, so its component is no longer priced: one ticket leaves the public count. Named as a public movement (d also reaches S11)."
+    },
+    {
+      "path": "S11.pricedTicketCostUsd",
+      "change": "d",
+      "reason": "As pricedTicketCount: the in-window 0.40 of that straddler leaves the public sum."
+    },
+    {
+      "path": "S12.daily.cost.perDay.26",
+      "change": "d",
+      "reason": "The same straddler's start day (LIN-8, its in-window delta): 0.40 leaves the day, now incomplete (d also reaches S12)."
+    },
+    {
+      "path": "S12.daily.cost.perDay.23",
+      "change": "d",
+      "reason": "A day whose started tasks are all unpriced shows no figure ('-'), not $0.00 (LIN-4178 S12 display fix)."
+    },
+    {
+      "path": "S12.daily.cost.perDay.25",
+      "change": "d",
+      "reason": "As perDay.23: an all-unpriced day shows '-', not $0.00."
+    },
+    {
+      "path": "S12.daily.cost.perDay.28",
+      "change": "d",
+      "reason": "As perDay.23: an all-unpriced day shows '-', not $0.00."
+    },
+    {
+      "path": "S12.daily.cost.pricedCount",
+      "change": "d",
+      "reason": "LIN-8's straddler is incomplete and no longer counts as a priced task (d also reaches S12)."
+    },
+    {
+      "path": "S13.steps.implementation#8",
+      "change": "d",
+      "reason": "The complete $0 lineage 'zr' shows $0.00 on the run page, not 'not reported' (LIN-4178 S13 display fix). Its unpriced and unreadable neighbours still withhold."
+    },
+    {
+      "path": "S2.totalCost",
+      "change": "d",
+      "reason": "LIN-4179 (d), S2: The workspace calls total is the priced sum under pricedUsd now; the old key is gone. Its value is unchanged ($0.33): the two unpriced calls were already counted as nothing, now they are named."
+    },
+    {
+      "path": "S2.pricedUsd",
+      "change": "d",
+      "reason": "LIN-4179 (d), S2: The priced sum of the workspace calls ($0.33 over the five priced calls). Same figure as the old totalCost."
+    },
+    {
+      "path": "S2.unpricedCalls",
+      "change": "d",
+      "reason": "LIN-4179 (d), S2: Two calls have no cost (c2 on review, c9 on scan). They were summed as $0 before; they are counted here and shown as 'not priced'."
+    },
+    {
+      "path": "S2.totalUsd",
+      "change": "d",
+      "reason": "LIN-4179 (d), S2: Not complete (two calls unpriced), so no total is published: null, not the partial 0.33 (d)."
+    },
+    {
+      "path": "S2.complete",
+      "change": "d",
+      "reason": "LIN-4179 (d), S2: False: the call set is not fully priced, so Health and the Weather line show the priced sum with its gap."
+    },
+    {
+      "path": "S2.byFeature",
+      "change": "d",
+      "reason": "LIN-4179 (d), S2: Each feature row carries its priced sum and unpriced count: review shows 1 call priced at $0 and 1 not priced, where it showed 2 calls at $0."
+    },
+    {
+      "path": "S3.totalCost",
+      "change": "d",
+      "reason": "LIN-4179 (d), S3: The workspace calls total is the priced sum under pricedUsd now; the old key is gone. Its value is unchanged ($0.33): the two unpriced calls were already counted as nothing, now they are named."
+    },
+    {
+      "path": "S3.pricedUsd",
+      "change": "d",
+      "reason": "LIN-4179 (d), S3: The priced sum of the workspace calls ($0.33 over the five priced calls). Same figure as the old totalCost."
+    },
+    {
+      "path": "S3.unpricedCalls",
+      "change": "d",
+      "reason": "LIN-4179 (d), S3: Two calls have no cost (c2 on review, c9 on scan). They were summed as $0 before; they are counted here and shown as 'not priced'."
+    },
+    {
+      "path": "S3.totalUsd",
+      "change": "d",
+      "reason": "LIN-4179 (d), S3: Not complete (two calls unpriced), so no total is published: null, not the partial 0.33 (d)."
+    },
+    {
+      "path": "S3.complete",
+      "change": "d",
+      "reason": "LIN-4179 (d), S3: False: the call set is not fully priced, so Health and the Weather line show the priced sum with its gap."
+    },
+    {
+      "path": "S3.byFeature",
+      "change": "d",
+      "reason": "LIN-4179 (d), S3: Each feature row carries its priced sum and unpriced count: review shows 1 call priced at $0 and 1 not priced, where it showed 2 calls at $0."
+    },
+    {
+      "pattern": "^S1\\.[^.]+\\.body\\.workerSessions\\.[^.]+\\.(tokens|byModel|dispatches)(\\.|$)",
+      "change": "f",
+      "reason": "LIN-4263 (additive only): every workerSessions row gains tokens, byModel (records lineages) and dispatches (records lineages, /cost only), placed after durationMs. The pattern names exactly those keys; no figure path is covered by it, and the figure pins (costUsd, pricedUsd, totalUsd, labels) are unchanged."
+    },
+    {
+      "pattern": "^S1\\.[^.]+\\.body\\.window\\.(days|appCallsSince|scope)$",
+      "change": "g",
+      "reason": "LIN-4404 (task-life): every S1 body's window moves from { days: 30, appCallsSince: <30 days before the clock> } to { days: null, appCallsSince: null, scope: 'task-life' }. scope is the added key, placed last. The pattern names exactly those three keys."
+    },
+    {
+      "path": "S1.LIN-8.body.workerSessions.so.dispatchedAt",
+      "change": "g",
+      "reason": "LIN-4404 (task-life): so's founder (38 days old, corpus case 7) is now fetched, so the session's dispatchedAt is the founder's (plan decision (ii): the fetched earliest member's)."
+    },
+    {
+      "path": "S1.LIN-17.body.workerSessions.nss.dispatchedAt",
+      "change": "g",
+      "reason": "LIN-4404 (task-life): nss's founder (45 days old, corpus case 16) is now fetched; the session's dispatchedAt is the founder's. Still no usage, so no figure."
+    },
+    {
+      "path": "S1.LIN-18.body.workerSessions.cg.dispatchedAt",
+      "change": "g",
+      "reason": "LIN-4404 (task-life): cg's founder (50 days old, corpus case 17) is now fetched; the session's dispatchedAt is the founder's. Its figure (the counted running total, 1.20) is unchanged."
+    },
+    {
+      "path": "S1.LIN-42.body.appCalls",
+      "change": "g",
+      "reason": "LIN-4404 (task-life): the call-log read takes the task-life bound, so LIN-42's call c5 (proxy-x, $0.90, 60 days old) is counted: calls 0 to 1, costUsd 0 to 0.90, one proxy-x feature row."
+    },
+    {
+      "path": "S10.notes.gateFieldsUnavailable",
+      "change": "h",
+      "reason": "LIN-4504: the gate no longer reads a description, so the caveat that none could be read goes."
+    },
+    {
+      "path": "S10.notes.planRecordsCoverage",
+      "change": "h",
+      "reason": "LIN-4504: the gate reads not measured where no plan records cover the history (the replay passes none), never zero."
+    },
+    {
+      "path": "S10.notes.reviewGateDueHonoured",
+      "change": "h",
+      "reason": "LIN-4504: the note names the records reader (a plan-review finding about the issue's plan records) instead of the retired description reader."
+    },
+    {
+      "path": "S10.notes.survivalUnavailable",
+      "change": "i",
+      "reason": "LIN-4519: the effort read-out's survival comes from verdict records, not a provider's comments. The replay supplies no records, so the note says the verdict records could not be read (was: the provider does not serve issue comments)."
+    },
+    {
+      "path": "S10.notes.verdictRecordsCoverage",
+      "change": "i",
+      "reason": "LIN-4519: the coverage note for gate verdicts (from the verdict records' cutover, 2026-11-22 04:20Z). New in the note set."
+    },
+    {
+      "path": "S4",
+      "change": "j",
+      "reason": "LIN-4540: the scan is retired with its routes, page and jobs, so Observation shows no scan estimate and S4 is no longer replayed (its estimate function is gone)."
+    },
+    {
+      "pattern": "^S13\\.steps\\.[^.]+\\.(status|terminalStatus|state|words)$",
+      "change": "k",
+      "reason": "LIN-4622 (P3 of LIN-4617): the run page's step reads the step-state rule (lib/step-state.js). Its marker words `status` and `terminalStatus` go; `state` (the rule's state) and `words` (its STATE_WORDS word) come. Every step's state equals its old status (done), except implementation#16 (see its summary entry). The pattern names exactly those four keys; no figure path is covered."
+    },
+    {
+      "path": "S13.steps.implementation#16.summary",
+      "change": "k",
+      "reason": "LIN-4622: implementation#16 is an unfinished worker, quiet for longer than 15 minutes, under a run whose supervisor step has ended. The run rule (deriveRunState) shows it stopped, so its summary reads 'Build \u00b7 stopped', not 'Build \u00b7 in progress': a finished run shows nothing as running (the ticket's symptom). Its cost figure does not move."
+    },
+    {
+      "path": "S13.runState",
+      "change": "k",
+      "reason": "LIN-4622: the run view carries the run's state (lib/step-state.js deriveRunState): 'done' here. Added key."
+    },
+    {
+      "pattern": "^S13\\.steps\\.[^.]+\\.(model|tier|used|setup|launches|machine)(\\.|$)",
+      "change": "l",
+      "reason": "LIN-4717: the run page's step names the model it reports using, from the same fold its cost comes from (fold.last.model through lineageFigureOf), in place of the [started] reading nothing wrote; its tier key goes (nothing reads it: the model chip takes its tier from the model). used (effort, tokens, the figure's loop), setup, launches and machine are added keys. The pattern names exactly those six keys; no figure path (cost, loopCosts, the header total) is covered."
+    }
+  ]
+}

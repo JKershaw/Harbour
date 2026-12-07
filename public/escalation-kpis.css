@@ -1,0 +1,134 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Escalation KPIs — operator-facing audit page (LIN-1736). Semantic-token-only
+   (dark-safe), mirroring the Rulings card styling in observation.css. */
+
+.kpi-window-form { margin: 0 0 var(--space-3); }
+.kpi-window-form label { font-family: var(--font-structural); font-size: 0.85rem; color: var(--muted); margin-right: 0.4rem; }
+
+/* Mirrors the house select treatment (.dispatch-exec-harness-select, style.css)
+   with roomier padding — this control submits the form on change, so its hit
+   area needs to clear a comfortable touch target rather than match a compact
+   toolbar select. */
+.kpi-window-select {
+  font-family: var(--font-content);
+  font-size: 0.9rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+}
+.kpi-window-select:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2h);
+}
+
+.kpi-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0.9rem 1rem;
+  background: var(--raised);
+}
+.kpi-card--warn { border-left: 3px solid var(--amber); }
+
+.kpi-card-label {
+  font-family: var(--font-structural);
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.kpi-card-value {
+  font-family: var(--font-structural);
+  font-size: 1.6rem;
+  font-weight: 600;
+  margin: 0.2rem 0;
+}
+.kpi-card-sub { color: var(--muted); font-size: 0.82rem; }
+
+.kpi-generated-at { color: var(--muted); font-size: 0.78rem; margin-top: var(--space-3); }
+
+/* Workspace KPIs trend charts (LIN-3711). These rules are copied from
+   public/kpis.css on purpose: the workspace page does not load /kpis.css, and a
+   canvas with no height rule collapses (the helper turns off maintainAspectRatio). */
+.workspace-kpis-section { min-width: 0; margin-bottom: var(--space-3); }
+
+.kpi-chart-caption {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0 0 var(--space-2);
+}
+
+.kpi-chart-canvas {
+  position: relative;
+  min-width: 0;
+  height: 200px;
+}
+@media (min-width: 641px) {
+  .kpi-chart-canvas { height: 240px; }
+}
+
+/* The note that replaces a canvas with nothing to draw. */
+.kpi-chart-canvas + .kpi-chart-empty,
+.kpi-chart-canvas .kpi-chart-empty { height: 100%; }
+.kpi-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-family: var(--font-structural);
+  font-size: 0.85rem;
+}
+
+/* Sparkline under a stat card's figure: inline SVG, tokens only. */
+.kpi-card-spark { display: block; margin-top: var(--space-1); line-height: 0; }
+.kpi-card-spark svg { display: block; max-width: 100%; height: auto; }
+
+/* "Show the numbers": notes, then a table in a wrapper that scrolls on its own
+   so the page never does. */
+.kpi-numbers {
+  margin-top: var(--space-2);
+  font-family: var(--font-structural);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.kpi-numbers summary { cursor: pointer; }
+.kpi-numbers-note { margin: var(--space-1) 0 0; line-height: 1.5; }
+.kpi-numbers-wrap { overflow-x: auto; margin-top: var(--space-2); }
+.kpi-numbers-wrap table { border-collapse: collapse; width: 100%; }
+.kpi-numbers-wrap th,
+.kpi-numbers-wrap td { padding: 0.15rem var(--space-2); text-align: right; white-space: nowrap; }
+.kpi-numbers-wrap th:first-child,
+.kpi-numbers-wrap td:first-child { text-align: left; padding-left: 0; }
+.kpi-numbers-wrap th { font-weight: 600; }
+
+/* LIN-3732: the running-total note is hidden until the total view shows it; the
+   flex above would otherwise beat the [hidden] attribute. */
+.kpi-chart-empty[hidden] { display: none; }
+
+/* The rate/total toggle on the tasks-finished chart. */
+.rate-total-toggle {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+.rate-total-toggle button {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.rate-total-toggle button[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}

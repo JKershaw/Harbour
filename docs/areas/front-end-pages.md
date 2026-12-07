@@ -1,0 +1,61 @@
+# Front end: server-rendered pages
+
+Area notes for `front-end-pages` in the registry. Format and rules: README.md.
+
+## Lessons
+
+- A control a page renders per row needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`; the Design & Interface Review, 8 Nov.).
+- The task page carries money (LIN-4405). A guest sees none: the guest route strips the timeline with `withoutSpend`
+  (`lib/task-timeline.js`, a copy: the page result is cached), and `lib/render-task-timeline.js` never puts a cost
+  in an attribute. A new figure on the page goes through the same strip; the three-response guest test
+  (`tests/unit/task-timeline-page.test.js`) is the gate.
+- The task page's desktop grid (`public/task-page.css`, ≥1024px) places every child by `grid-area`: a new section needs
+  its own area or renders at the top (LIN-4405).
+- A landing band (`lib/render-landing.js`) is named beyond its renderer: its `data-testid`, `.lx-*` classes in `public/landing.css`, specs, `public/llms.txt`, architecture docs, the page screenshots (workshop only) and comments (LIN-4487). Dropping a `@media` width edits `docs/architecture/ui-pieces.md` (LIN-4649).
+- An open question record reaches a page through one reader, `openQuestionsFor` (`lib/open-questions.js`), and one card,
+  `renderQuestionRecordCard` (`lib/question-record-card.js`); a new surface uses both and loads `public/question-records.js`
+  as a module, never a second card or handler (LIN-4532). A question's `in` is its task RECORD id, not the ticket: a page
+  keyed by identifier matches on the row's `ticket` (`ticketOfTask` in `lib/records-store.js`). LIN-4532's first pass
+  matched `taskId` to `LIN-n` and found nothing.
+- On Home a question card is a `.waiting-question` wrapper, the live merge's unit (`public/waiting-merge.js`, LIN-4549; no
+  `.waiting-card`). The merge keys a wrapper by its card's question id and drops one the fragment no
+  longer lists unless `holdsCard` (`public/question-records.js`) keeps it, so a refresh never drops a card being
+  answered. The card draws its own task line (`lib/question-record-card.js` questionTaskLine): a host passes
+  its `taskHref` and state words, never a second line. Home passes none: its header says "Waiting on you"
+  once (LIN-4552). A state word anywhere else comes from `STATE_WORDS` (`lib/task-state.js`), never spelled per page.
+- Retiring a page widget, grep `public/` and `lib/` for every class and test id it drew before deleting a rule: another
+  surface may borrow it, and the name then lies. The prompt section drew the recap widget's `.recap-spinner`
+  and `.recap-error`; LIN-4537 renamed them (`.spinner`, `.prompt-error`), so one rule draws every loading spinner.
+- A waiting run reads "waiting on <what>" everywhere, from `parkedWait`, built by one reader
+  (`parseParkedWait`, `lib/session-telemetry.js`) from the runner's lines by exact shape (`PARKED_WAIT_SHAPES`). A
+  surface draws `what` and the age (`fmtAge`, `lib/time-words.js`), never its own regex; a runner rewording moves that
+  shape in the same ticket (LIN-4558).
+- The run page is pinned byte for byte (`tests/unit/render-run-golden.test.js`). An optional fragment in a run row goes
+  on an existing template line, an `id` only on rows that need one: LIN-4558 put an empty interpolation on its own line
+  and an `id` on every row, and all 24 goldens moved. Both goldens (and `tests/unit/render-task-page-golden.test.js`)
+  hold the rail: a rail change moves them. Regenerate (`UPDATE_RENDER_RUN_GOLDEN=1`, `UPDATE_RENDER_TASK_PAGE_GOLDEN=1`)
+  and diff with your change masked: nothing else moves (LIN-4705).
+- A page sits in the frame by its place key: register it in `lib/places.js` (a place, or a drilled-in page with its
+  `parent`), render through `renderFrame` (`lib/components/frame.js`; `tests/unit/frame-census.test.js` fails any page
+  drawing its own chrome), and widen `FRAMED` in `tests/e2e/frame-rules.spec.js`. The frame owns the h1, the
+  way back, the footer and the tab title, so drop the page's own `renderPageHeader`, back link and footer, and style
+  nothing the shared rules draw: its search fields are the text control (`.token-label-input` in
+  `public/style.css`), its way back is the drill-down's (`.sess-back`), its questions count is Home's needs-you
+  tone. LIN-4562's first cut drew all three again in `public/frame.css`. A public page passes no viewer: the request's
+  comes through `frameViewerContext`; a body with its own H1 is named by it (`takeFirstH1`, LIN-4567).
+- A count drawn twice (rail and band) is updated by one function writing every copy (`updateRulingsBadge`,
+  `updateQueueBadge`) and polled once, both in `public/common.js` (LIN-4568).
+- Moving a page onto the frame or retiring its widget leaves edges. The frame owns the page's name: client code that
+  hid the body misses the h1 and tab (`goneHandlerFor`, `public/task-page.js`, LIN-4563). What served only a retired
+  feature goes too, server side included. Grep the client's `innerHTML =`, `kind=`, `data-*`, `document.title` and old
+  chrome classes (LIN-4564). A 15rem rail breaks fixed widths at 1024 (LIN-4565).
+- Tests find rail chrome by class: deleting it leaves `toHaveCount(0)` checks that cannot fail and labels naming it
+  (`lib/feature-defaults.js`, `lib/render-settings-you.js`); grep `tests/e2e/` and labels (LIN-4568).
+  `.frame-rail__item` is a place (`railItems`): a non-place rail link gets its own class (LIN-4697).
+- The rail and what sits beside its items gate on `owner` (`lib/run-controls.js`), never key state; `runControls` is
+  for what acts on a runner (LIN-4735, `tests/unit/lin-4735-one-rail.test.js`). In E2E a member is
+  `/test/set-workspace-ownership?state=foreign`, not "no runner key".
+- The rail's field is the one search field: Home's filter (`public/home-filter.js`, LIN-4650) binds to it, hides by
+  `data-filtered-out` (not `.hidden`) and draws no row twice (LIN-4563: a panel hid the desk).
+- The frame names the workspace (`workspaceLabel`: name, else urlKey); callers pass none, nothing says "Workspace"
+  (LIN-4759, `tests/unit/lin-4759-workspace-identity-census.test.js`).

@@ -1,0 +1,68 @@
+# LLM & prompts
+
+Area notes for `llm-and-prompts` in the registry. Format and rules: README.md.
+
+## Lessons
+
+- Prompt size is frozen (`tests/unit/prompt-size-budget.test.js`): text grows only with its
+  ticket and reason beside the ceiling and `FROZEN_TOTAL_BYTES`; old reasons go to "Ceiling
+  history" in `scripts/prompt-template-change-log.md`.
+- Grounding lists in `lib/prompt-formatters.js` are shared (`WORK` serves several stages,
+  `GROUNDING_NOTES` unknown kinds): give one stage its own list (LIN-4371).
+- Keep scoping and both Survey renders byte-identical unless a ticket is about them (replays compare them, LIN-4369).
+- The Surveys get no area notes pointer: survey-place reads no shape reports, which feed the
+  notes. Scoping cites its pointer in its final message; both share `AREA_NOTES_WHERE` (LIN-4346).
+- `lib/prompt-template-defs.js` and the budget test change in most merges: rebase, then re-measure.
+  Its fixture passes no context, so dropping one can raise a ceiling while real renders shrink (LIN-4393).
+- The `## As asked` heading and `BRIEF_HINT` have one owner, `lib/records/words.js`: import them,
+  never retype the heading (LIN-4362, LIN-4536).
+- The blind read's kind, heading and verdict words have one owner, `lib/prompts/blind-read-words.js`;
+  its verdict prose is built there. Import them. The scan in
+  `tests/unit/stage-kind-tables.test.js` fails on a literal elsewhere, except as a row key of a table it
+  lists; the stage kinds' tables are views of `STAGE_KINDS`, so that list names the record (LIN-4466, LIN-4470).
+  It reads `git ls-files`: a new file is not scanned until committed, so a pass before the first commit proves nothing (LIN-4467).
+- A stage kind's name is a literal once, as its key in `STAGE_KINDS` (`lib/prompts/stage-kinds.js`). A kind whose
+  words code outside the record reads gets one leaf constant the record imports (the blind read's); no other
+  kind gets one: a second home (LIN-4470).
+- The code routes' order lives once, in `CODE_ROUTES` (`lib/code-routes.js`). A new route is an entry with its
+  `emits`, plus the one "Code route order" line in `docs/architecture/prompt-system.md` and `docs/architecture/source-map.md`;
+  `tests/unit/lin-4465-code-routes.test.js` fails until all three agree. Point at the list; never
+  restate the order or count the routes (LIN-4465).
+- `lib/prompt-template-defs.js` cannot import what imports `lib/prompt-templates.js` (a cycle): shared words live in a leaf that imports only leaves, as `lib/prompts/leftover-words.js`
+  (LIN-4376) and `lib/prompts/autopilot-precedence.js` (never restate a rank; LIN-4382).
+- Words banning a kind of how do not hold it, nor does a text guard (LIN-4369). Hold the reader's
+  side with a record; a `when` naming a facts value imports it (`SIZE_NOT_DECIDED`, LIN-4542).
+- A stage lead's first sentence is the selector's purpose line: changing it means new router
+  snapshots, `scripts/eval/meta-prompt.baseline.txt` and routing ceiling (LIN-4369).
+- `lib/prompts/autopilot-precedence.js`: check real rows reach a server guard before prompt
+  text bypasses it (LIN-4349). A scoped run's Periodical is opt-in by goal: no tail, no flag (LIN-4415).
+- `lib/periodicals.js`: close-out merges a Periodical's PR and sets Done as for any task; give no Periodical
+  its own merge rule: notes are prompt input (LIN-4390). Five files retype the rule; only a test links them.
+- Model facts come from the OpenRouter catalog: add no model list or rate (LIN-4358);
+  tests seed `tests/unit/helpers/pinned-catalog.js`. Post via `postChatCompletions` (data
+  policy); map a failure via `openRouterReplyOf` (LIN-4639).
+- `lib/library.js` serves papers `in.lock` lists (`--refresh-lock`, LIN-4784) via `lib/paper-citations.js` (LIN-4782).
+  Summaries: 12+ words of alt text; a new first paragraph re-pins the shelf fixture (LIN-4428); papers grep joins lines (LIN-4783).
+- A blind reader's limits are instructions, not access: with the repo checked out it still sees commit
+  subjects and area notes (LIN-4436). Code hands a blind stage SHAs and PR URLs, never a PR body or commit log.
+- `lib/periodicals.js`: Stability names no measures; it defers to the repo's declaration (LIN-4424).
+  Edit Harbour's (`scripts/stability-measures.mjs` names it) and its script, never the shared
+  template; a test links them.
+- A new stage kind is one record in `lib/prompts/stage-kinds.js`, with every field: its template, lead,
+  signals, labels, grounding, contract, intent, catalogue line and verb-override entry follow from it, and
+  `tests/unit/lin-4467-stage-kind-record.test.js` fails on a missing field. Regenerate the catalogue
+  (`node scripts/gen-llms-catalogue.mjs`). A kind in `SPINE` (`lib/run-view.js`) also moves the run page's "n of N", the
+  session and task-page goldens (`UPDATE_RENDER_RUN_GOLDEN=1`, `UPDATE_RENDER_TASK_PAGE_GOLDEN=1`) and the
+  E2E count pins; read the golden diff before accepting it (LIN-4437).
+- `formatCiGateCheck` (`lib/prompt-formatters.js`) renders in implementation, review and close-out;
+  `formatLocalTestRule` in each prompt that pushes code, not review. A stage rule gets its own formatter. Prove the others
+  unchanged by rendering every kind, fresh and fix round, at HEAD and on the branch; ceilings are caps (LIN-4441).
+- `tests/fixtures/lin-4467-witness.json` stays as a ratchet: a sha256 per real-context render, fresh and fix
+  round. A render change regenerates it (`node tests/fixtures/lin-4467-witness.js --write`) beside the
+  ceilings and change log; its bytes witness real context, not caps (LIN-4469).
+- `lib/prompts/area-registry-path.js` imports nothing (`tests/unit/area-map-placement.test.js`); leaves import it (LIN-4470).
+- A prompt that sends a stage to records names the read: the brief shows only the last stage's run (LIN-4533).
+- Ticket text enters a prompt only through `ticketText`; the capability pass shapes the skeleton (LIN-4666).
+- `UNTRUSTED_TEXT` (`lib/records/words.js`) frames tracker text: once, in the access block (`lib/proxy-preamble.js`), never in a template (LIN-4680).
+- The kickoff inlines `docs/autopilot-operating-manual.md`, twin `docs/autopilot-kickoff.md`: edit together,
+  size every render (LIN-4792).

@@ -1,0 +1,370 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/**
+ * Operator Dashboard Styles
+ *
+ * Extends the base style.css with dashboard-specific components.
+ * Maintains CLI aesthetic while adding data visualization.
+ */
+
+/* =============================================================================
+   Settings Section
+   ============================================================================= */
+.settings-section {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3);
+  background: var(--inset);
+  border-radius: 4px;
+}
+
+/* LIN-3889: `.settings-header` (a byte copy of `.section .section-header`) is gone: nothing on
+   Audit emits it, and the group title it styled is settings.css's (`.settings-group-title`). */
+
+.settings-label {
+  color: var(--muted);
+  min-width: 10ch;
+}
+
+.settings-value {
+  color: var(--text);
+}
+
+.settings-value.connected {
+  color: var(--green);
+}
+
+.settings-value.env {
+  color: var(--muted);
+}
+
+.settings-value.disconnected {
+  color: var(--muted);
+}
+
+.settings-value.error {
+  color: var(--red);
+}
+
+.settings-form {
+  display: inline;
+  margin: 0;
+}
+
+/* LIN-3889: `.settings-link` is style.css's now; Audit emits none. */
+
+/* Model Selector */
+
+.model-input {
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  min-width: 22ch;
+}
+
+.model-input:focus {
+  outline: none;
+  border-color: var(--brand-dim);
+}
+
+.model-input::placeholder {
+  color: var(--muted);
+}
+
+/* =============================================================================
+   Audit Controls
+   ============================================================================= */
+.audit-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.audit-button {
+  background: var(--brand);
+  color: var(--bg);
+  border: none;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.audit-button:hover {
+  background: color-mix(in srgb, var(--brand) 85%, black);
+}
+
+.audit-button:disabled {
+  background: var(--muted);
+  cursor: not-allowed;
+}
+
+.audit-status {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+}
+
+.audit-status.loading {
+  color: var(--yellow);
+}
+
+.audit-status.error {
+  color: var(--red);
+}
+
+/* =============================================================================
+   Audit Report
+   ============================================================================= */
+.audit-report {
+  margin-top: var(--space-3);
+}
+
+.audit-report.hidden {
+  display: none;
+}
+
+.audit-error {
+  color: var(--red);
+  font-family: var(--font-content);
+  padding: var(--space-3);
+  border: 1px solid var(--red);
+  border-radius: 4px;
+  margin-top: var(--space-3);
+}
+
+.audit-error.hidden {
+  display: none;
+}
+
+/* =============================================================================
+   Report Summary — a flex row of accent-coded .card primitives (LIN-858).
+   The card chrome (border/fill/accent) comes from the canonical `.card` rules in
+   style.css; only the layout row + the stat number/label typography live here.
+   ============================================================================= */
+.report-summary {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+
+.report-summary .summary-stat {
+  flex: 1 1 8rem;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-value {
+  font-family: var(--font-structural);
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stat-label {
+  font-family: var(--font-content);
+  font-size: 0.8em;
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+
+/* =============================================================================
+   Report Sections — collapsible domains are `.disclosure` (native <details>);
+   chrome/caret come from the canonical `.disclosure` rules in style.css. The
+   `.report-section` hook only carries inter-domain spacing. The domain heading
+   rides `.disclosure__label` and keeps the `.section-header` hook (its typography
+   comes from `.disclosure__summary`, so no extra rule is needed here).
+   ============================================================================= */
+.report-section {
+  margin-bottom: var(--space-3);
+}
+
+/* Sub-headings inside a domain body. */
+.audit-report h4 {
+  font-family: var(--font-content);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  color: var(--text);
+  margin: 0 0 var(--space-2) 0;
+}
+
+.section-subhead {
+  margin-top: var(--space-4) !important;
+}
+
+/* Muted "nothing here" note. */
+.empty-note {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+}
+
+/* A flex-wrapping cluster of .tag / .status-pill chips. */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* =============================================================================
+   Queue Readiness — rows are `.field` primitives; the leading marker is a
+   `.status-pill`. Only the trailing label/count spans inside the field value
+   need local typography.
+   ============================================================================= */
+.queue-status-msg {
+  margin: 0 0 var(--space-3) 0;
+}
+
+.queue-item .field-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.queue-label {
+  color: var(--muted);
+}
+
+.queue-count {
+  color: var(--muted);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+}
+
+/* =============================================================================
+   Issues List (health sample items — a box-drawing tree, not a primitive).
+   ============================================================================= */
+.issues-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0;
+}
+
+.issues-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0.2rem 0;
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+}
+
+.issues-list .issue-prefix {
+  color: var(--faint);
+  flex-shrink: 0;
+}
+
+.issues-list .issue-title {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50ch;
+}
+
+/* More link */
+.more-link {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-1);
+  display: block;
+}
+
+/* Health Indicator — a status pill (count) + descriptive label. */
+.health-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.2rem 0;
+}
+
+.health-label {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.9em;
+}
+
+/* =============================================================================
+   Projects — rows are `.field` primitives; the value holds state + count.
+   ============================================================================= */
+.projects-table {
+  margin-top: var(--space-2);
+}
+
+.project-row .field-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.project-row .field-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.project-state {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  min-width: 8ch;
+}
+
+.project-count {
+  color: var(--text);
+  font-family: var(--font-structural);
+  font-size: var(--font-size-sm);
+  min-width: 5ch;
+  text-align: right;
+}
+
+/* Timestamp */
+.report-timestamp {
+  color: var(--muted);
+  font-family: var(--font-content);
+  font-size: 0.8em;
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--faint);
+}
+
+/* =============================================================================
+   Responsive
+   ============================================================================= */
+@media (max-width: 640px) {
+  .report-summary {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .report-summary .summary-stat {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .stat-value {
+    font-size: 1.2rem;
+  }
+
+  .project-row {
+    flex-wrap: wrap;
+  }
+
+  .prompt-text {
+    max-height: 300px;
+    font-size: 0.75em;
+  }
+}

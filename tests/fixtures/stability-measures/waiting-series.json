@@ -1,0 +1,32 @@
+{
+ "_about": "A fixture for the stability tool tests (LIN-4764): six entries of the committed Waiting series, copied with their side metadata and records.coveredFrom unchanged. Harbour: the 8 Nov reference window base (0) and head (56) and the LIN-4495 cutover commit, whose entry is its reason. Runner: the reference base (0) and head (10), and 4dc83d1e582f (13), a commit before the Harbour cutover. The tool tests read this, not the real series, which stays out of the public tree; a workshop test holds each entry to the real series. `reference` names the 8 Nov reference window's endpoints these entries cover; the workshop test holds them to the reference reading.",
+ "reference": {
+  "base": "5334c81a7207b9f2cc85ca429a2c6b18e1635c0e",
+  "head": "9574d5371cd78a4ce0ab98bc5278706eb4e1bc6f",
+  "runnerBase": "9478e1c534279e7877750d8032798ac35b92b883",
+  "runnerHead": "5d8489e7fd8434f0e69af7df11a3746790abbe64"
+ },
+ "harbour": {
+  "repo": "LinearViewer",
+  "through": "81b5901834a7",
+  "commits": {
+   "5334c81a7207": 0,
+   "9574d5371cd7": 56,
+   "81b5901834a7": "the area notes carry no ## Waiting section at this commit (the lists were retired in LIN-4495)"
+  }
+ },
+ "runner": {
+  "repo": "simple-dispatcher",
+  "through": "origin/main first-parent commits up to throughDate",
+  "throughDate": "2026-11-19T19:39:50Z",
+  "commits": {
+   "9478e1c53427": 0,
+   "5d8489e7fd84": 10,
+   "4dc83d1e582f": 13
+  }
+ },
+ "records": {
+  "coveredFrom": "2026-11-20T13:06:49.033Z",
+  "note": "The first record the LIN-4505 import wrote (its `at`). The records store dates imported records at import, so a commit before this has no records reading. From here, waiting.harbour reads the open hand-offs to the project (findings and questions) as of the commit's time, through GET /api/proxy/records."
+ }
+}

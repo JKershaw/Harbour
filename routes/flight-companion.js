@@ -1,0 +1,879 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Flight Companion route — the experimental prototype for LIN-751's "realtime
+ * chat interface for work in flight" (LIN-922).
+ *
+ * Anchored at /workspace/:urlKey/flight-companion, reusing workspaceFromUrl + the
+ * collective/task-chat feature-gate-redirect-to-settings pattern.
+ *
+ * LIN-2435 (Phase A §A.8) made this a live, in-page chat surface (below) —
+ * the page is no longer just a stub. It ALSO still serves the original, older
+ * kickoff-prompt mechanism (buildFlightCompanionKickoff) for copy/paste into a
+ * real Claude Code session, kept alongside the newer chat rather than replaced
+ * by it, for whoever wants a full agent session rather than a chat turn. No
+ * new transport is invented there; the prompt reuses the proven proxy kickoff
+ * shape.
+ *
+ *   GET  /workspace/:urlKey/flight-companion                  — page shell (gated)
+ *   POST /workspace/:urlKey/api/flight-companion/turn          — SSE chat turn (LIN-2432 §A.3)
+ *   POST /workspace/:urlKey/api/flight-companion/approve-follow-up — human-approved
+ *     enqueue of a follow-up the model proposed (LIN-2434 §A.6); see that route's
+ *     own header comment below for the full contract.
+ *
+ * The kickoff prompt above is a DIFFERENT TRANSPORT, not a different companion
+ * (a session standing in for the model, its curls as tools) — pasted by hand,
+ * no dispatch of its own. Since LIN-2618 it renders the SAME shared brief this
+ * route's system turn does (lib/prompts/flight-companion-brief.js); what
+ * differs between them is the transport, not who the companion is.
+ * The turn + approve-follow-up endpoints are the newer, in-page chat mechanism
+ * (LIN-751 Phase A): the model proposes a follow-up on an auto-wake turn, but can
+ * never dispatch it itself — only approve-follow-up, reached by an attended
+ * human click, can actually enqueue one (LIN-2434's whole guardrail).
+ *
+ * ## The turn endpoint (LIN-2432 §A.3) — trigger taxonomy
+ *
+ * Copy-adapted from `routes/task-chat.js`'s SSE turn endpoint: same `token`/
+ * `tool`/`done`/`error` SSE events, the same shared §A.1 sanitiser
+ * (`filterChatTurns`, unclamped), the same free-tier `tryUse` gate, the same
+ * `isToolCapableModel` degrade to plain `streamChat`, the same account-attributed
+ * credential chain (`req.session.accountId` — `linearUserId` is dead code post-
+ * LIN-1332 and is never reintroduced here).
+ *
+ * What's different from Task Chat: the turn SHAPE is derived server-side from
+ * whether the request body carries a new, non-empty `message` — **never** a
+ * client-asserted flag. A body claiming any other shape (e.g. a stray
+ * `triggerType`/`kind` field) is simply never read for this purpose:
+ *
+ *   - **user-initiated** (real `message` text present) → `followUpMode: 'execute'`,
+ *     identical write posture to Task Chat today.
+ *   - **auto-wake** (no real message text) → `followUpMode: 'propose'` (§A.4: the
+ *     `send_follow_up` tool can still be REASONED ABOUT and REQUESTED —
+ *     `followUpEnabled` stays `true` for both shapes — but its write only
+ *     *executes* on a turn a human demonstrably started). An auto-wake turn also
+ *     clears §A.2's `shouldSpendTurn` gate FIRST — before `tryUse`, before any
+ *     model call — against the companion's own `companion:v1:<urlKey>`
+ *     `observerStateStore` instance and the sweep's `sweep:v1:<urlKey>` census.
+ *     **Since LIN-2631 that happens in `lib/agent-turn.js`, not here.**
+ *     This file no longer evaluates the gate, seeds that instance, or writes a
+ *     reservation; it supplies the config and quota checks through the core's
+ *     `onBeforeSpend` hook, which the core calls at exactly that point in the
+ *     order. That is what let the gate move without the ordering moving with it —
+ *     and leaving the check here instead is what had this handler running its own
+ *     duplicate copy of the gate. A refusal comes back as a value and is answered
+ *     here with the same cheap JSON response as before; no quota is touched and no
+ *     model is called. The free-tier rejection stays asymmetric: 429 (with the
+ *     `freeTier` body) for user-initiated, silent (plain 200, no toast) for
+ *     auto-wake — there may be no one watching an auto-wake tick.
+ *
+ * The `tool` SSE event gains one new `phase` value, `'proposed'` — never a new
+ * event kind — emitted in place of the generic `'result'` phase specifically when
+ * `send_follow_up`'s own return value carries `proposed: true` (the propose-mode
+ * executor's contract, LIN-2432 beat 1). This is self-describing from the
+ * executor's own return shape, not a second turnKind branch threaded through the
+ * SSE forwarding — so it can never fire for an `execute`-mode call, which never
+ * returns that shape.
+ */
+
+import { resolveRunnerOwnerRefusal } from '../lib/runner-owner-gate.js';
+import { Router } from 'express';
+import { renderFlightCompanionPage } from '../lib/render-flight-companion.js';
+import { renderErrorPage } from '../lib/render.js';
+import { getFeatureFlags } from '../lib/feature-defaults.js';
+import { requestFeatureFlags } from '../lib/run-controls.js';
+import { buildFlightCompanionKickoff } from '../lib/prompts/flight-companion-kickoff.js';
+import { PASS_INSTANCE_PREFIX } from '../lib/observer-pass.js';
+import { DEFAULT_SWEEP_LIVENESS_HORIZON_MS } from '../lib/flight-companion-gate.js';
+// LIN-3717: the seed builder lives in lib/; re-exported so the route's importers (tests) are unchanged.
+import { buildCensusSeedText } from '../lib/flight-companion-census-seed.js';
+export { buildCensusSeedText };
+import { filterChatTurns } from '../lib/chat-transcript.js';
+import { streamChat as defaultStreamChat, streamChatWithTools as defaultStreamChatWithTools, isToolCapableModel, SUGGESTED_MODEL_IDS, isSuggestedModel, getModelDisplayName, getModelPricingHint } from '../lib/openrouter.js';
+import { buildModelOptions, getModelCatalog as defaultGetModelCatalog } from '../lib/openrouter-catalog.js';
+import { chatFailureFrameOf } from '../lib/openrouter-error.js';
+import { shouldMockAi } from '../lib/should-mock-ai.js';
+import { createChatToolCatalog as defaultCreateChatToolCatalog, CHAT_TOOL_RESULT_BUDGETS } from '../lib/chat-tools.js';
+import { buildFlightCompanionMessages } from '../lib/prompts/flight-companion-brief.js';
+import { runIsTerminal } from '../lib/run-loop-state.js';
+import { resolveAiOperationModel } from '../lib/workspace-preferences.js';
+import { getProviderForWorkspace } from '../lib/providers/registry.js';
+import { getWorkspaceCallScope } from '../lib/workspace.js';
+import { dispatchSessionFollowUp } from '../lib/follow-up-dispatch.js';
+import { dispatchQueueLimiter } from './dispatch.js';
+import { badRequest, unauthorized, jsonError, serverError, serviceUnavailable } from '../lib/errors.js';
+// LIN-2631 item 2: one shared writer, so LIN-2620's proxy turn does not become
+// a fourth copy of the frame format.
+import { sendSSE } from '../lib/sse.js';
+// LIN-2631: the turn itself lives in lib/ now, so the proxy endpoint, the boot
+// turn, the playbook memory and the scheduler tick can each run one without
+// pretending to be an Express handler. This route is the browser's adapter.
+import { runAgentTurn, FC_MAX_TOKENS } from '../lib/agent-turn.js';
+import { resolveChatCredential, checkFreeTierGate, CHAT_MESSAGE_MAX_LENGTH, freeTierRefusalBlock } from '../lib/chat-request.js';
+import { publicOrigin } from '../lib/public-origin.js';
+
+const MAX_MESSAGE_LENGTH = CHAT_MESSAGE_MAX_LENGTH;
+
+// LIN-2625: restated, not imported, from lib/agent-turn.js's own
+// private COMPANION_INSTANCE_PREFIX — same house convention every observer-
+// pipeline-stage consumer of an instance-key prefix follows (see that file's
+// header comment). Deliberately NEVER suffixed here: the playbook is one
+// shared, workspace-scoped record, the same key `lib/agent-turn.js`
+// reads/writes regardless of which (possibly suffixed) reservation instance a
+// given turn is using.
+const COMPANION_INSTANCE_PREFIX = 'companion:v1:';
+
+// LIN-2621: restated, not imported, from lib/agent-turn.js's own
+// private SWEEP_INSTANCE_PREFIX — same house convention as COMPANION_INSTANCE_PREFIX
+// just above. The GET page handler needs its own read of the census doc for the
+// status strip's sweep-liveness/no-census line, independent of the turn endpoint's.
+const SWEEP_INSTANCE_PREFIX = 'sweep:v1:';
+
+/**
+ * Validate the turn endpoint's optional per-turn `model` override: it must be a
+ * suggested id (SUGGESTED_MODEL_IDS) OR an id present in the cached model catalog
+ * (the same list Settings' dispatch rows offer) — LIN-2623 beat 2, widened by
+ * LIN-3363/LIN-3370.
+ *
+ * Modeled on `resolveRoadmapModelOverride` (routes/workspace-api-roadmap.js)'s
+ * allow-list source, but DELIBERATELY does not share its silent-fallback
+ * behaviour: that function degrades an unknown id to the workspace default,
+ * which this ticket forbids — a bad explicit id must 400, never silently
+ * degrade to the workspace default or drop to tools-off. This is validation
+ * only; it never resolves a final model itself, so the turn core
+ * (`lib/agent-turn.js`) stays the single resolution site.
+ *
+ * The catalog is read lazily: a curated id returns without calling
+ * `loadCatalog`, so the common path never pays for a catalog read. A loader
+ * that rejects or returns a non-array counts as an empty catalog (fail closed:
+ * a clean 400, never a 500).
+ *
+ * @param {*} rawModel - Raw `req.body.model` (untrusted)
+ * @param {Object} [deps]
+ * @param {() => Promise<Array<{id: string}>>} [deps.loadCatalog] - reads the model catalog
+ * @returns {Promise<{model: string|null, error: string|null}>} `model` is the
+ *   trimmed id when one was supplied and valid; `null` when the field was
+ *   absent/null/empty (not an error — the turn core falls back to
+ *   `resolveAiOperationModel`). `error` is a user-facing message when an
+ *   explicitly supplied value is non-string or in neither set.
+ */
+export async function resolveTurnModelOverride(rawModel, { loadCatalog } = {}) {
+  if (rawModel === undefined || rawModel === null || rawModel === '') {
+    return { model: null, error: null };
+  }
+  if (typeof rawModel !== 'string') {
+    return { model: null, error: 'model must be a string' };
+  }
+  const id = rawModel.trim();
+  if (!id) return { model: null, error: null };
+  if (isSuggestedModel(id)) {
+    return { model: id, error: null };
+  }
+  let catalog = [];
+  if (typeof loadCatalog === 'function') {
+    try {
+      const loaded = await loadCatalog();
+      if (Array.isArray(loaded)) catalog = loaded;
+    } catch {
+      catalog = [];
+    }
+  }
+  if (!catalog.some(m => m && m.id === id)) {
+    return { model: null, error: `model "${id}" is not an offered model id (curated or in the model catalog)` };
+  }
+  return { model: id, error: null };
+}
+
+/**
+ * LIN-2621: the status strip's data, derived from this page load's already-
+ * resolved model and the two observer-state documents the GET handler reads
+ * (never a write, matching this route's existing read-only contract). Pure —
+ * no I/O of its own — and exported for direct unit testing, the same pattern
+ * `buildCensusSeedText` (lib/flight-companion-census-seed.js) follows.
+ *
+ * `lastCheckInAt` reads `companionDoc.state.lastTurnAt` (`companion:v1:<urlKey>`,
+ * `lib/flight-companion-gate.js`'s `COMPANION_SEED_STATE`/`buildTurnRecords`
+ * shape) — the last time ANY reserved turn (auto-wake or boot) actually
+ * committed. This is genuinely available at page-load time; it is NOT the
+ * client's own live wake-cadence countdown (`nextCheckInAt` below), which has
+ * no server-side representation at all — see that field's own doc comment.
+ *
+ * Sweep liveness reuses `lib/flight-companion-gate.js`'s own
+ * `DEFAULT_SWEEP_LIVENESS_HORIZON_MS` (the same 30-minute threshold the
+ * auto-wake gate's `checkSweepLiveness` already applies) rather than
+ * inventing a second one. `censusDoc == null` means "no fleet scan yet" —
+ * LIN-2487's own wording, reused verbatim rather than reimplemented: that
+ * ticket's actual formatter (`formatNoCensus`, `public/flight-companion.js`)
+ * is a browser-only, live-tick-time function (`Date#toLocaleTimeString`) with
+ * no ES module export reachable from this server-rendered page load, so this
+ * checks the SAME null-ness the gate itself keys off and prints the SAME
+ * established phrase, rather than re-deriving the no-census classification.
+ *
+ * LIN-2623 beat 3 adds the per-turn model picker's own data: `modelOptions`
+ * (suggested `SUGGESTED_MODEL_IDS` ids plus the cached model catalog — the set
+ * `resolveTurnModelOverride`, routes/flight-companion.js, accepts, so no
+ * option can 400. Built via the shared `buildModelOptions` merge (lib/
+ * openrouter-catalog.js), reused rather than forked. Each option carries
+ * `curated`; the renderer offers every option (LIN-3363 S2: a searchable
+ * combobox, entries that are not tool-capable tagged tools-off; LIN-3882: a
+ * catalog-only id is tool-capable when its `supported_parameters` lists
+ * `tools`). Every display name and price is read from the catalog
+ * (LIN-4358: `getModelDisplayName`, `getModelPricingHint`); a catalog-only id
+ * keeps its catalog label)
+ * and `currentPricing` (the resolved default's
+ * own rate-card hint, `null` when unpriced — never fabricated, matching
+ * `getModelPricingHint`'s own contract).
+ *
+ * @param {Object} p
+ * @param {string} p.model - the model id this page load resolved (`resolveAiOperationModel({ opKind: 'flight-companion' })`)
+ * @param {Object|null} p.companionDoc - `observerStateStore.readCurrent('companion:v1:<urlKey>')` result, or null
+ * @param {Object|null} p.censusDoc - `observerStateStore.readCurrent('sweep:v1:<urlKey>')` result, or null
+ * @param {boolean} [p.isFreeTier] - LIN-2623 beat 3: whether this page load's
+ *   requests will be free-tier clamped — surfaced so the page can make that
+ *   clamp legible rather than silently overriding a visible picker choice.
+ * @param {Array<{id: string, label?: string, free?: boolean}>} [p.catalog] - cached model catalog (`getModelCatalog`); `[]` yields curated options only
+ * @param {number} [p.now] - injected clock (epoch ms), for deterministic tests
+ * @returns {{model: string, toolsOn: boolean, lastCheckInAt: string|null, nextCheckInAt: null, sweepStatus: 'no-census'|'alive'|'stale', sweepLastSeenAt: string|null, mode: string, isFreeTier: boolean, modelOptions: Array<{id: string, name: string, pricing: string|null, toolsOn: boolean, free: boolean, curated: boolean}>, currentPricing: string|null}}
+ */
+export function buildFlightCompanionStripData({ model, companionDoc, censusDoc, isFreeTier = false, catalog = [], now = Date.now() } = {}) {
+  const toolsOn = isToolCapableModel(model);
+  const lastTurnAt = companionDoc?.state?.lastTurnAt || null;
+  const lastCheckInAt = lastTurnAt ? new Date(lastTurnAt).toISOString() : null;
+
+  // LIN-3363: the option set is curated ids plus the cached catalog, deduped
+  // by `buildModelOptions` (suggested first). LIN-4358: every name and price is
+  // read from the catalog (`getModelDisplayName`, `getModelPricingHint`), suggested
+  // or not; a catalog-only id keeps its catalog label.
+  // `curated` marks the two
+  // apart (the renderer offers both); `toolsOn`/`free` are per-option facts.
+  const modelOptions = buildModelOptions({ curatedIds: SUGGESTED_MODEL_IDS, catalog }).map((d) => {
+    const curated = isSuggestedModel(d.id);
+    return {
+      id: d.id,
+      name: curated ? getModelDisplayName(d.id) : (d.label ?? d.id),
+      pricing: getModelPricingHint(d.id),
+      toolsOn: isToolCapableModel(d.id),
+      free: !!d.free,
+      curated: !!curated,
+    };
+  });
+  const currentPricing = getModelPricingHint(model);
+
+  let sweepStatus;
+  let sweepLastSeenAt = null;
+  if (!censusDoc) {
+    sweepStatus = 'no-census';
+  } else {
+    const seenMs = censusDoc.lastSeenAt ? new Date(censusDoc.lastSeenAt).getTime() : NaN;
+    sweepLastSeenAt = Number.isFinite(seenMs) ? new Date(seenMs).toISOString() : null;
+    sweepStatus = Number.isFinite(seenMs) && (now - seenMs) <= DEFAULT_SWEEP_LIVENESS_HORIZON_MS
+      ? 'alive'
+      : 'stale';
+  }
+
+  return {
+    model,
+    toolsOn,
+    lastCheckInAt,
+    // LIN-2621 beat 2: deliberately null, not computed. "Next check-in due" is
+    // the CLIENT's own wake-cadence countdown (chained setTimeout, 30s base
+    // doubling to a 180s cap, paused on a hidden tab, reset on completion) —
+    // an in-memory, per-tab value with no server-side persisted schedule to
+    // read at page-load time (there is no "next scheduled wake" document
+    // anywhere in observer-state-store). Filling this in is public/flight-
+    // companion.js's job (`#flight-companion-strip-next`, populated from the
+    // SAME `cadence`/`scheduleAutoWake` state the client already tracks),
+    // mirroring the existing `#flight-companion-checkin` house pattern: born
+    // empty/server-rendered, filled client-side. Reported plainly rather than
+    // guessed at server-render time.
+    nextCheckInAt: null,
+    sweepStatus,
+    sweepLastSeenAt,
+    // LIN-2626 turns this into the control; rung 1 is correct while no toggle
+    // exists.
+    mode: 'read-only · proposes, never acts · rung 1 of 3',
+    isFreeTier,
+    modelOptions,
+    currentPricing,
+  };
+}
+
+/**
+ * @param {Object} deps
+ * @param {Function} deps.workspaceFromUrl    - middleware: session + req.workspace
+ * @param {Function} deps.getOpenRouterSource - (req) → 'oauth'|'env'|'free'|null
+ * @param {Function} deps.getDeployInfo       - () → deploy metadata
+ * @param {import('../lib/observer-state-store.js').ObserverStateStore} [deps.observerStateStore] -
+ *   LIN-2395's read-only report-panel source, ALSO reused (no new store) by the
+ *   turn endpoint's §A.2 gate for both the `companion:v1:<urlKey>` instance
+ *   (ensureSeeded/readCurrent/advance) and the read-only `sweep:v1:<urlKey>`
+ *   census read. Optional so the GET page keeps working (empty-state panel) if
+ *   omitted; the turn endpoint's auto-wake path requires it.
+ * @param {Object} [deps.freeTierStore] - LIN-2432 §A.3: free-tier usage store
+ *   (`tryUse`), mirroring Task Chat's own gate. Wired in server.js §A.12.
+ * @param {Object} [deps.workspacePreferencesStore] - LIN-2432 §A.3/§A.4: model
+ *   selection (`resolveAiOperationModel`) AND threaded into `createChatToolCatalog`
+ *   for the `send_follow_up` tool's dispatch-factory defaults (LIN-1139) — this
+ *   is the one whose absence silently loses the LIN-1139 model/harness
+ *   inheritance a §A.6 approval-time enqueue would otherwise get, so its
+ *   presence here is load-bearing, not cosmetic. Wired in server.js §A.12.
+ * @param {Object} [deps.dispatchQueueStore] - session read-model + the gated
+ *   `send_follow_up` write (LIN-1073). Wired in server.js §A.12.
+ * @param {Object} [deps.agentStatusStore] - the other session read-model dep.
+ *   Wired in server.js §A.12.
+ * @param {Object} [deps.proxyTokenStore] - LIN-1431 bootstrap-token provisioning
+ *   for an `execute`-mode follow-up resuming a claude-code session. Optional,
+ *   same as Task Chat's own wiring — absence degrades cleanly
+ *   (`provisionBootstrapToken`'s own null/fail-closed contract) rather than
+ *   crashing. Wired in server.js §A.12.
+ *
+ * DELIBERATELY NOT a param here, unlike `createTaskChatRoutes`: `savedChatStore`.
+ * The ticket's §A.12 lists it parenthetically as "(§A.11)" — LIN-2437 ("Opt-in
+ * saved-chat for Flight Companion transcripts"), a SEPARATE, still-`Todo` ticket
+ * that is *blocked by* this one, i.e. depends on this one landing first, not the
+ * other way round. Nothing in this route reads or writes a saved-chat store —
+ * there is no `/api/flight-companion/saved` CRUD surface here the way Task
+ * Chat's LIN-1008 routes exist for it — and `createChatToolCatalog` itself
+ * accepts no `savedChatStore` param at all (verified against its actual
+ * signature, `lib/chat-tools.js`), so the ticket's "needed by
+ * createChatToolCatalog" framing does not hold for this one store at HEAD.
+ * Threading a store reference through with zero readers would be inert,
+ * untestable plumbing — worse than not passing it, since nothing would ever
+ * catch it going stale. LIN-2437 remains the sole owner of any FUTURE
+ * write/CRUD surface here, the same one-piece shape LIN-1008 used for Task
+ * Chat — but is no longer the sole place `savedChatStore` is wired at all:
+ * LIN-2634 threads it into the PROXY surface instead (routes/proxy-flight-
+ * companion.js's read-only `GET .../transcripts`), a different file, a
+ * different auth boundary, and read-only. This route itself still takes no
+ * `savedChatStore` param, unchanged.
+ * @param {{streamChat: Function, streamChatWithTools: Function}} [deps.chatClient] -
+ *   LIN-2432 beat 4: the ONLY seam this route adds beyond what
+ *   `routes/task-chat.js` has, and deliberately narrow — it overrides just the
+ *   two functions that make a live OpenRouter call, defaulting to the real
+ *   `lib/openrouter.js` exports so production behavior is byte-identical when
+ *   omitted. Exists so the `isToolCapableModel` → plain `streamChat` degrade
+ *   (an acceptance criterion) can be a REAL executable test — driving a fake
+ *   `chatClient` and asserting on the calls it recorded — rather than a
+ *   source-text assertion, without pulling the whole unit suite into Node's
+ *   `--experimental-test-module-mocks` flag (which nothing else here uses).
+ *   `isToolCapableModel` itself is NOT part of this seam: it is a
+ *   synchronous check (`lib/openrouter.js`) — the cached catalog's
+ *   `supported_parameters` first, curated membership as the fallback
+ *   (LIN-3882) — that never fetches, so a test can call the real one directly
+ *   (seeding the catalog cache through `_setCatalogCacheForTests`).
+ * @param {Function} [deps.createToolCatalog] - Same reasoning, for
+ *   `createChatToolCatalog` (`lib/chat-tools.js`): defaults to the real one;
+ *   overriding it lets a test capture the exact `followUpMode` the route
+ *   passed in per turn shape — the OTHER acceptance criterion beat 2 could
+ *   only pin structurally — via a fake catalog factory, with no network
+ *   touched (the fake never has to actually call an LLM).
+ * @returns {Router}
+ */
+export function createFlightCompanionRoutes({
+  workspaceFromUrl, getOpenRouterSource, getDeployInfo, observerStateStore,
+  freeTierStore, workspacePreferencesStore,
+  dispatchQueueStore, agentStatusStore, proxyTokenStore,
+  // LIN-4501: the get_stack headlines read each task `asked` (lib/chat-tools.js).
+  recordsStore = null,
+  // LIN-3383: the hoisted workspace-owner seam (server.js). Approve and reply
+  // (send_follow_up) are owner-only.
+  workspaceOwnerCheck = null,
+  // LIN-3285: the owner's GitHub App installation token for `get_pr_status` on a
+  // Linear/Jira workspace (server.js builds the one instance).
+  installationTokenFor = null,
+  chatClient = { streamChat: defaultStreamChat, streamChatWithTools: defaultStreamChatWithTools },
+  createToolCatalog = defaultCreateChatToolCatalog,
+  // LIN-4532: the account store, for a person's canonical account id (the questions addressed to it). Absent: the session account.
+  accountStore = null,
+  // LIN-4555: the workspace's people, so a person id an asker quoted reads by name in list_pending_decisions (lib/open-questions.js).
+  listPeople = null,
+  // LIN-3363: the model-catalog seam (cached, never throws). A dep so route
+  // fixtures stay hermetic — their workspaces do not satisfy `shouldMockAi`.
+  getModelCatalog = defaultGetModelCatalog,
+}) {
+  const router = Router();
+
+  router.get('/workspace/:urlKey/flight-companion', workspaceFromUrl, async (req, res) => {
+    const workspace = req.workspace;
+    const featureFlags = await requestFeatureFlags(req);
+
+    // Gate: experimental feature must be enabled (mirrors collective/task-chat).
+    if (featureFlags.flightCompanion !== true) {
+      return res.redirect(`/workspace/${encodeURIComponent(workspace.urlKey)}/settings/features`);
+    }
+
+    try {
+      const baseUrl = publicOrigin(req);
+      const prompt = buildFlightCompanionKickoff({ baseUrl });
+      // Read-only: readCurrent ONLY. This route must never be able to write
+      // observer state — there is no ensureSeeded/advance call reachable
+      // from request/render handling (LIN-2395).
+      const observerReportDoc = observerStateStore
+        ? await observerStateStore.readCurrent(`${PASS_INSTANCE_PREFIX}${workspace.urlKey}`).catch(() => null)
+        : null;
+
+      // LIN-2623: resolve the model ONCE per page load, via the SAME
+      // `resolveAiOperationModel({ opKind: 'flight-companion' })` call (and
+      // the SAME free-tier `forceDefault` derivation) the turn core resolves
+      // with (lib/agent-turn.js) — the one-site switch this
+      // ticket's own comment used to defer. Tools-on/off derives from
+      // `isToolCapableModel` on this SAME resolved id (via
+      // `buildFlightCompanionStripData`), never a second, independent guess.
+      const { apiKey: resolvedApiKey, isFreeTier } = resolveChatCredential({ sessionApiKey: req.session.openRouterApiKey });
+      const model = await resolveAiOperationModel({
+        urlKey: workspace.urlKey, workspacePreferencesStore, forceDefault: isFreeTier, opKind: 'flight-companion',
+      });
+      // LIN-2771 beat 3: whether AI is configured for THIS page load — the
+      // SAME key-resolution the turn endpoint's ai-not-configured 503 uses
+      // (sessionApiKey || paid env || free-tier key), so the page's
+      // data-fc-ai-configured attribute tells the client whether a stored
+      // `ai-not-configured` stop reason can still hold. The page renders
+      // regardless of this (only the flag gates the page), which is exactly
+      // why the attribute is needed.
+      const aiConfigured = !!resolvedApiKey;
+      // Read-only, same discipline as observerReportDoc above: readCurrent
+      // ONLY, feeding the strip's last-check-in / sweep-liveness / no-census
+      // lines (see buildFlightCompanionStripData's own doc comment).
+      const companionDoc = observerStateStore
+        ? await observerStateStore.readCurrent(`${COMPANION_INSTANCE_PREFIX}${workspace.urlKey}`).catch(() => null)
+        : null;
+      const censusDoc = observerStateStore
+        ? await observerStateStore.readCurrent(`${SWEEP_INSTANCE_PREFIX}${workspace.urlKey}`).catch(() => null)
+        : null;
+      // getModelCatalog is itself the cache (stale-while-revalidate); a cold
+      // read can wait on its timeout. The catch keeps an injected failure from
+      // turning the page into the error page — it degrades to curated-only.
+      const catalog = await Promise.resolve()
+        .then(() => getModelCatalog({ mock: shouldMockAi(workspace) }))
+        .catch(() => []);
+      const strip = buildFlightCompanionStripData({ model, companionDoc, censusDoc, isFreeTier, catalog });
+
+      const html = renderFlightCompanionPage(
+        { prompt, observerReportDoc, strip },
+        {
+          deployInfo: getDeployInfo(),
+          urlKey: workspace.urlKey,
+          openRouterSource: getOpenRouterSource(req),
+          workspaces: req.session.workspaces,
+          featureFlags,
+          aiConfigured,
+          proxyDefault: req.session.proxyDefault,
+        }
+      );
+      res.send(html);
+    } catch (error) {
+      console.error('Flight Companion page error:', error);
+      const html = renderErrorPage('Something Went Wrong', 'Could not load the Flight Companion page. Please try again.', {
+        action: 'Try again',
+        actionUrl: `/workspace/${encodeURIComponent(workspace.urlKey)}/flight-companion`,
+      });
+      res.status(500).send(html);
+    }
+  });
+
+  // LIN-2625: read-only playbook fetch for the page's own empty state (LIN-2621's
+  // mount). Deliberately its own tiny endpoint rather than baked into the GET
+  // page render above: `lib/render-flight-companion.js` is provider-free,
+  // business-logic-free markup (its own header's stated design), and the
+  // empty state's content is filled entirely client-side by
+  // public/flight-companion.js — this mirrors that split rather than reaching
+  // into the renderer. `readCurrent` ONLY, same discipline as the page route
+  // above: this route can never write observer state.
+  router.get('/workspace/:urlKey/api/flight-companion/playbook', workspaceFromUrl, async (req, res) => {
+    const workspace = req.workspace;
+    const featureFlags = getFeatureFlags(req.session);
+    if (featureFlags.flightCompanion !== true) {
+      return jsonError(res, 404, 'Not found');
+    }
+    try {
+      const envelope = observerStateStore
+        ? await observerStateStore.readCurrent(`${COMPANION_INSTANCE_PREFIX}${workspace.urlKey}`).catch(() => null)
+        : null;
+      const playbook = envelope?.state?.notes || '';
+      res.json({ playbook });
+    } catch (error) {
+      console.error('Flight Companion playbook read error:', error);
+      return jsonError(res, 500, 'Could not read the playbook');
+    }
+  });
+
+  // ─── SSE chat turn (LIN-2432 §A.3) ──────────────────────────────────────────
+
+  router.post('/workspace/:urlKey/api/flight-companion/turn', workspaceFromUrl, async (req, res) => {
+    const workspace = req.workspace;
+    const featureFlags = getFeatureFlags(req.session);
+
+    if (featureFlags.flightCompanion !== true) {
+      return jsonError(res, 403, 'Flight Companion feature is not enabled');
+    }
+
+    const body = req.body || {};
+    // §A.0: the turn shape is derived SERVER-SIDE from message presence —
+    // NEVER a client-asserted flag. Any other body field (e.g. a stray
+    // `triggerType`/`kind`) is simply never read for this purpose, so a
+    // compromised/buggy client cannot claim "user-initiated" without
+    // actually supplying real user text.
+    const rawMessage = typeof body.message === 'string' ? body.message : '';
+    const hasUserMessage = rawMessage.trim().length > 0;
+    const turnKind = hasUserMessage ? 'user-initiated' : 'auto-wake';
+
+    if (hasUserMessage && rawMessage.length > MAX_MESSAGE_LENGTH) {
+      return badRequest.json(res, `message must be ${MAX_MESSAGE_LENGTH} characters or fewer`);
+    }
+
+    // LIN-2623 beat 2: validate BEFORE the free-tier clamp is even consulted,
+    // so an id in neither the curated list nor the catalog 400s the same way
+    // on every tier. A valid id is still threaded through — the turn core (`runAgentTurn`)
+    // decides whether it actually wins, since free tier must keep clamping to
+    // the default regardless of what a valid override asked for.
+    const { model: requestedModel, error: modelError } = await resolveTurnModelOverride(body.model, {
+      loadCatalog: () => getModelCatalog({ mock: shouldMockAi(req.workspace) }),
+    });
+    if (modelError) {
+      return jsonError(res, 400, modelError);
+    }
+
+    const safeHistory = filterChatTurns(body.history);
+
+    const { apiKey: apiKeyToUse, isFreeTier } = resolveChatCredential({ sessionApiKey: req.session.openRouterApiKey });
+    // The "AI is not configured" 503 is NOT checked here, even though the key is
+    // resolved here. §A.2 requires the gate to be cleared before anything else
+    // is touched, and the gate lives in the core — so this check rides in
+    // `onBeforeSpend` below, which the core calls at exactly the right moment.
+    // Checking it here instead is what left this handler running its own copy of
+    // the gate: the ordering was preserved by duplicating the gate rather than
+    // by moving the check.
+
+    // LIN-2449: the client can vanish mid-turn. `writableFinished` is the
+    // discriminator — true only once the response has been fully flushed, so a
+    // 'close' before that is a genuine disconnect rather than our own
+    // `res.end()` completing. The reservation is deliberately NOT released
+    // here; it self-expires via the lease, which is LIN-2442's recorded
+    // no-write-on-failure design and the property LIN-2447 depends on.
+    const clientAbort = new AbortController();
+    let clientGone = false;
+    res.on('close', () => {
+      if (res.writableFinished) return;
+      clientGone = true;
+      clientAbort.abort();
+    });
+
+    // The SSE headers go up at the core's point of no return — after every
+    // refusal path, before the model call — which is exactly where this handler
+    // wrote them before the extraction. Lazily writing them on the first EVENT
+    // instead is subtly wrong and was caught by the (a1) witness: a model call
+    // that throws before emitting anything would then answer 500 JSON where the
+    // browser has always received a 200 with an SSE `error` frame.
+    let streaming = false;
+    const startStream = () => {
+      if (streaming) return;
+      streaming = true;
+      res.set({
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+      });
+      res.flushHeaders?.();
+    };
+
+    try {
+      const outcome = await runAgentTurn({
+        workspace,
+        turnKind,
+        message: hasUserMessage ? rawMessage.trim() : null,
+        history: safeHistory,
+        apiKey: apiKeyToUse,
+        isFreeTier,
+        model: requestedModel,
+        // LIN-3362: interim hop prose, parallel reads, and the browser's zone for
+        // the clock. The zone is untrusted; the brief validates and canonicalises it.
+        liveHopText: true,
+        concurrentReads: true,
+        timeZone: body.timeZone,
+        onStreamStart: startStream,
+        onEvent: (type, data) => {
+          sendSSE(res, type, data);
+          if (type === 'done' || type === 'error') res.end();
+        },
+        signal: clientAbort.signal,
+        isClientGone: () => clientGone,
+        budget: { maxTokens: FC_MAX_TOKENS },
+        // The free-tier quota sits HERE — after the gate, before the
+        // reservation write — which is the ordering LIN-2432 §A.2 makes an
+        // acceptance criterion. The core owns the ordering; this route owns
+        // what a quota is.
+        // Everything that must happen AFTER the gate and BEFORE the reservation
+        // write, in the order the pre-extraction handler ran it: the config
+        // check, then the quota. The core owns WHEN this runs; this route owns
+        // WHAT a config or quota failure is.
+        onBeforeSpend: async () => {
+          if (!apiKeyToUse) return { reason: 'not-configured' };
+          const gate = await checkFreeTierGate({ isFreeTier, urlKey: workspace.urlKey, freeTierStore });
+          if (!gate) return null;
+          return { reason: 'free-tier', freeTierCheck: gate };
+        },
+        deps: {
+          observerStateStore, workspacePreferencesStore, recordsStore,
+          dispatchQueueStore, agentStatusStore,
+          proxyTokenStore, runIsTerminal,
+          chatClient, createToolCatalog,
+          // LIN-4532 (finding-79815581): the person's canonical account, for the question read in list_pending_decisions.
+          resolveCanonicalAccountId: accountStore ? (id) => accountStore.resolveCanonicalAccountId(id) : null,
+          listPeople,
+          installationTokenFor,
+          getProvider: getProviderForWorkspace,
+          getScope: getWorkspaceCallScope,
+          buildCensusSeedText,
+          baseUrl: publicOrigin(req),
+          dispatchedBy: req.session?.accountId || null,
+          // LIN-3383: the reply's send_follow_up (execute mode) is owner-only.
+          enqueueGuard: ({ target }) => resolveRunnerOwnerRefusal({
+            ownerCheck: workspaceOwnerCheck,
+            workspaceId: workspace.id,
+            accountId: req.session?.accountId,
+            target
+          }),
+        },
+      });
+
+      if (!outcome.spent && !streaming) {
+        if (outcome.reason === 'not-configured') {
+          return serviceUnavailable.json(res, 'AI is not configured. Connect OpenRouter or set OPENROUTER_API_KEY.');
+        }
+        // A free-tier refusal is the one that differs by turn kind: a user
+        // typed and deserves the 429 with its quota detail; an auto-wake tick
+        // fails SILENTLY — no toast, no surfaced error, since there may be no
+        // one watching it.
+        if (outcome.reason === 'free-tier' && turnKind === 'user-initiated') {
+          const check = outcome.freeTierCheck;
+          return jsonError(res, 429, check.reason, freeTierRefusalBlock(check));
+        }
+        return res.json({
+          turnKind: outcome.turnKind,
+          spent: false,
+          reason: outcome.reason,
+          sweepLastSeenAt: outcome.sweepLastSeenAt,
+        });
+      }
+    } catch (error) {
+      // LIN-2449: a disconnect aborts the streaming call, which throws here.
+      // There is no socket left to tell, so skip the write rather than pushing
+      // an `error` frame into a dead one. Keep the error itself: a genuine bug
+      // coinciding with a disconnect would otherwise vanish without a trace.
+      if (clientGone) {
+        // Keep the error itself: a genuine bug that happens to coincide with a
+        // disconnect would otherwise vanish without a trace, since this branch
+        // swallows the only report of it.
+        // The pre-extraction handler also logged `instanceKey` here. That value
+        // lives inside the core now, and hardcoding `null` would be worse than
+        // omitting it — a diagnostic saying "no reservation" for a turn that
+        // held one is a false lead. It is derivable from what IS logged: the
+        // companion instance key is `companion:v1:<urlKey>`.
+        console.error('Flight Companion turn: client disconnected mid-turn, census delta left unconsumed', {
+          urlKey: workspace.urlKey,
+          error: error?.message,
+        });
+        return;
+      }
+      console.error('Flight Companion turn error:', error);
+      // The frame is a FIXED message under `message`, from a fixed table. Not
+      // `error.message` — this is the one place a refactor is most tempted to
+      // "improve" by forwarding the real text, and that would hand the browser
+      // internal error strings (and an upstream body) it has never been given.
+      // LIN-4615: an OpenRouter failure picks its class's sentence from that
+      // table and adds the class fields; anything else is the generic message
+      // it has always been (`chatFailureFrameOf`, lib/openrouter-error.js).
+      //
+      // The headers are always up by the time a model error lands
+      // (`onStreamStart` fires before the model call), so this is the same
+      // 200-plus-error-frame the pre-extraction handler produced. A throw from
+      // BEFORE the stream opened — a store fault, say — also lands here and
+      // also gets a frame, exactly as it did before: matching the old behaviour
+      // is the job, not improving on it inside a refactor.
+      startStream();
+      sendSSE(res, 'error', chatFailureFrameOf(error));
+      res.end();
+    }
+  });
+
+  // ─── SSE boot turn (LIN-2622) ───────────────────────────────────────────────
+  //
+  // A server-composed orient turn through the SAME core the browser's `/turn`
+  // route calls. `turnKind: 'boot'` and `followUpMode: 'propose'` are
+  // HARDCODED at this call site, never read from the request body — LIN-2432's
+  // "never client-asserted" rule, extended to a third endpoint. A boot's own
+  // budget (5 iterations / FC_MAX_TOKENS, bigger than a typed turn's 4 iterations —
+  // the reference boot readout runs roughly 900 tokens) drives its own lease
+  // via the same `deriveReservationLeaseMs` derivation the core's auto-wake
+  // branch already uses. Free-tier `tryUse` is charged exactly like a typed
+  // turn, with the SAME 429 shape — unlike auto-wake's silent refusal, a boot
+  // is always something a human just asked for. Same `sendSSE` writer as
+  // `/turn`, so the frame set is byte-identical and the existing client
+  // stream reader (`readSSEStream` in public/flight-companion.js) needs no
+  // change to consume this route.
+  router.post('/workspace/:urlKey/api/flight-companion/boot', workspaceFromUrl, async (req, res) => {
+    const workspace = req.workspace;
+    const featureFlags = getFeatureFlags(req.session);
+
+    if (featureFlags.flightCompanion !== true) {
+      return jsonError(res, 403, 'Flight Companion feature is not enabled');
+    }
+
+    const body = req.body || {};
+    const safeHistory = filterChatTurns(body.history);
+
+    const { apiKey: apiKeyToUse, isFreeTier } = resolveChatCredential({ sessionApiKey: req.session.openRouterApiKey });
+
+    // LIN-2449: same disconnect handling as `/turn` — the reservation is
+    // deliberately NOT released here; it self-expires via the lease.
+    const clientAbort = new AbortController();
+    let clientGone = false;
+    res.on('close', () => {
+      if (res.writableFinished) return;
+      clientGone = true;
+      clientAbort.abort();
+    });
+
+    let streaming = false;
+    const startStream = () => {
+      if (streaming) return;
+      streaming = true;
+      res.set({
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+      });
+      res.flushHeaders?.();
+    };
+
+    try {
+      const outcome = await runAgentTurn({
+        workspace,
+        turnKind: 'boot',
+        // A synthetic, server-authored final turn — the client renders its
+        // own "start" bubble independently (LIN-2622 item 6); this is what
+        // the model actually reacts to as the human's own message.
+        message: 'Start',
+        history: safeHistory,
+        apiKey: apiKeyToUse,
+        isFreeTier,
+        followUpMode: 'propose',
+        budget: { maxIterations: 5, maxTokens: FC_MAX_TOKENS },
+        // LIN-3362: see the /turn call above.
+        liveHopText: true,
+        concurrentReads: true,
+        timeZone: body.timeZone,
+        onStreamStart: startStream,
+        onEvent: (type, data) => {
+          sendSSE(res, type, data);
+          if (type === 'done' || type === 'error') res.end();
+        },
+        signal: clientAbort.signal,
+        isClientGone: () => clientGone,
+        onBeforeSpend: async () => {
+          if (!apiKeyToUse) return { reason: 'not-configured' };
+          const gate = await checkFreeTierGate({ isFreeTier, urlKey: workspace.urlKey, freeTierStore });
+          if (!gate) return null;
+          return { reason: 'free-tier', freeTierCheck: gate };
+        },
+        deps: {
+          observerStateStore, workspacePreferencesStore, recordsStore,
+          dispatchQueueStore, agentStatusStore,
+          proxyTokenStore, runIsTerminal,
+          chatClient, createToolCatalog,
+          // LIN-4532 (finding-79815581): the person's canonical account, for the question read in list_pending_decisions.
+          resolveCanonicalAccountId: accountStore ? (id) => accountStore.resolveCanonicalAccountId(id) : null,
+          listPeople,
+          installationTokenFor,
+          getProvider: getProviderForWorkspace,
+          getScope: getWorkspaceCallScope,
+          buildCensusSeedText,
+          baseUrl: publicOrigin(req),
+          dispatchedBy: req.session?.accountId || null,
+        },
+      });
+
+      if (!outcome.spent && !streaming) {
+        if (outcome.reason === 'not-configured') {
+          return serviceUnavailable.json(res, 'AI is not configured. Connect OpenRouter or set OPENROUTER_API_KEY.');
+        }
+        // A boot is always human-initiated (Start was clicked): the 429 shape
+        // matches a typed turn's — never auto-wake's silent 200.
+        if (outcome.reason === 'free-tier') {
+          const check = outcome.freeTierCheck;
+          return jsonError(res, 429, check.reason, freeTierRefusalBlock(check));
+        }
+        return res.json({
+          turnKind: outcome.turnKind,
+          spent: false,
+          reason: outcome.reason,
+        });
+      }
+    } catch (error) {
+      if (clientGone) {
+        console.error('Flight Companion boot: client disconnected mid-turn, census delta left unconsumed', {
+          urlKey: workspace.urlKey,
+          error: error?.message,
+        });
+        return;
+      }
+      console.error('Flight Companion boot error:', error);
+      startStream();
+      sendSSE(res, 'error', chatFailureFrameOf(error));
+      res.end();
+    }
+  });
+
+  router.post('/workspace/:urlKey/api/flight-companion/approve-follow-up', dispatchQueueLimiter, workspaceFromUrl, async (req, res) => {
+    const workspace = req.workspace;
+    const featureFlags = getFeatureFlags(req.session);
+
+    if (featureFlags.flightCompanion !== true) {
+      return jsonError(res, 403, 'Flight Companion feature is not enabled');
+    }
+
+    // Every write here stays behind an attended, session-authed request —
+    // the boundary the whole ticket exists to enforce is "who can reach
+    // createDispatchItem at all", not "who can see the page".
+    const dispatchedBy = req.session && req.session.accountId;
+    if (!dispatchedBy) {
+      return unauthorized.json(res, 'Authentication required to approve a follow-up');
+    }
+
+    // The run a follow-up names is `runId` (P3: the session page is the run page).
+    const body = req.body || {};
+    const runId = typeof body.runId === 'string' ? body.runId.trim() : '';
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+
+    if (!runId) {
+      return badRequest.json(res, 'approve-follow-up requires a non-empty "runId" string');
+    }
+    if (!prompt) {
+      return badRequest.json(res, 'approve-follow-up requires a non-empty "prompt" string');
+    }
+    if (!dispatchQueueStore) {
+      return serverError.json(res, 'Flight Companion approve-follow-up is not configured for this workspace');
+    }
+
+    try {
+      const baseUrl = publicOrigin(req);
+      const outcome = await dispatchSessionFollowUp({
+        dispatchQueueStore,
+        agentStatusStore,
+        workspacePreferencesStore,
+        proxyTokenStore,
+        urlKey: workspace.urlKey,
+        runId,
+        prompt,
+        baseUrl,
+        dispatchedBy,
+        ownerCheck: workspaceOwnerCheck,
+        workspaceId: workspace.id,
+      });
+      res.status(outcome.status).json(outcome.body);
+    } catch (error) {
+      console.error('Flight Companion approve-follow-up error:', error);
+      serverError.json(res, 'Failed to approve follow-up');
+    }
+  });
+
+  return router;
+}

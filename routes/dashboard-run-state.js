@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Pure run/run state for the dashboard routes (LIN-3742): the read-time
+ * derivations the Observation feed, the rulings feed, the summaries and the run
+ * page all share. No I/O, no store, no router: every function here is a pure
+ * function of the loops and runs it is handed, which is why the route
+ * modules can all depend on it and nothing in it can depend on them.
+ *
+ * Everything was module-level in routes/dashboard.js before the rebuild;
+ * routes/dashboard.js re-exports the names its importers (server.js,
+ * routes/task-chat.js, tests) resolve there.
+ */
+import { computeSupersededLoopIds } from '../lib/loop-supersede.js';
+import { stepStateOfLoop } from '../lib/step-state.js';
+import { findAnchorLoop } from '../lib/session-summary.js';
+import { toEpochMs } from '../lib/utils/time.js';
+
+// Which tab of the Runs page a run sits in (LIN-631): the Active tab when touched within this window, else Archive,
+// finished or not. LIN-4622: this is a display window only, not a notion of activity: whether an unfinished run is idle
+// (`stale`) reads the one notion of "recently active", `RECENT_ACTIVITY_MS` (15 minutes, lib/step-state.js
+// `isRecentlyActive`); this constant (24 hours) was both before. LIN-4617 (finding-fb1383f0) named it for the tab, and
+// the page reads it from the server (`activeTabWindowMs` in its embedded data), so the browser keeps no copy.
+export const ACTIVE_TAB_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
+
+// Max workspace histories reconstructed concurrently in the cross-workspace
+// fan-out. The old unbounded `Promise.allSettled` over every connected workspace
+// made peak memory = the SUM of every workspace's full 30-day Loop graph
+// materialised at once — the second amplifier behind the Observation memory
+// spike (LIN-622). Capping it keeps peak at ~this many workspaces, not all.
+export const WORKSPACE_FANOUT_CONCURRENCY = 2;
+
+/**
+ * Run `mapper` over `items` with at most `limit` in flight, returning
+ * `Promise.allSettled`-shaped results so a single workspace's failure is
+ * isolated to its own slot (same degradation contract the feed already relies
+ * on). Bounds the fan-out's peak memory (LIN-622).
+ * @template T
+ * @param {T[]} items
+ * @param {number} limit
+ * @param {(item: T) => Promise<any>} mapper
+ * @returns {Promise<Array<{status:'fulfilled',value:any}|{status:'rejected',reason:any}>>}
+ */
+export async function settleWithConcurrency(items, limit, mapper) {
+  const results = new Array(items.length);
+  let cursor = 0;
+  const runNext = async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      try {
+        results[i] = { status: 'fulfilled', value: await mapper(items[i]) };
+      } catch (reason) {
+        results[i] = { status: 'rejected', reason };
+      }
+    }
+  };
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, runNext);
+  await Promise.all(workers);
+  return results;
+}
+
+/**
+ * Is this a STANDALONE run — a single user-dispatched cli/web prompt that
+ * `buildRuns` pass 3 synthesized into its own single-loop run (LIN-1194)?
+ *
+ * This is the DERIVED read-time discriminator that keeps the two Observation tabs
+ * apart WITHOUT changing the shared run builder (`buildRuns`; cross-cutting concern #1 in
+ * the plan): the Autopilot feed filters standalone runs OUT (so extending the
+ * builder cannot leak them into the existing feed on a live-fallback read), and the
+ * Runs feed keeps them. A run is standalone iff it has NO autopilot anchor
+ * AND none of its loops carries an explicit `reportsTo` — the latter clause keeps
+ * orphan explicit-`reportsTo` worker groups (an aged-out orchestrator, `buildRuns`
+ * pass 2) on the Autopilot side, since those ARE autopilot-shaped. Pure; exported for
+ * unit tests.
+ *
+ * @param {Object} run - a reconstructed run (getRunsForWorkspace shape)
+ * @returns {boolean}
+ */
+export function isStandaloneRun(run) {
+  if (findAnchorLoop(run)) return false;                 // autopilot-anchored
+  const loops = Array.isArray(run?.loops) ? run.loops : [];
+  if (loops.length === 0) return false;
+  return !loops.some(l => l && (l?.reportsTo || null));                 // no explicit reports-to group
+}
+
+/**
+ * The observation run status string — the single contract consumed by the
+ * client's icon/label maps and CSS (`public/observation.js` / `observation.css`).
+ *
+ * Seven values: `stale`, `in-progress`, `waiting`, `error`, `done`,
+ * `done-with-warning` and `stopped` (LIN-4622: a run the step-state rule says
+ * stopped). Every input is the step-state rule's (LIN-4622; `buildRunPayload`):
+ * `terminal` is the run state ended, `waiting` a step of the run waiting on you
+ * (its last event `[blocked]`), `hasError` a step failed, and `stale` an unfinished
+ * run quiet for longer than `RECENT_ACTIVITY_MS`. `waiting` (LIN-1005) is the
+ * run-level "this run needs you" rollup. It is
+ * deliberately NON-terminal: `[blocked]` stays a pause/wait signal, never a
+ * terminal state, so a genuinely finished run is never shown as waiting.
+ * `done-with-warning` (LIN-749) is the done/error split's 5th outcome: a terminal
+ * run that had at least one errored run but whose touched task is now Done —
+ * the autopilot finished the task despite the errors (the LIN-744 case).
+ *
+ * `taskDone` is the ONLY task-state input. It is NOT proof the task flipped
+ * *during* this run (no start-state baseline is recorded; that precise per-run
+ * attribution is a tracked cross-repo follow-up) — it approximates "done now ∧
+ * ≥1 run errored". It is sourced solely from the existing Linear hydration seam
+ * at the terminal boundary, never from the per-poll feed, which honours an
+ * explicit no-Linear cost contract and always passes `taskDone=false`. `stale`
+ * only ever holds for non-terminal runs, so its branch is checked first to
+ * keep the pre-existing outcomes byte-identical; `waiting` is a non-terminal
+ * refinement checked AFTER terminal outcomes (a run that actually finished
+ * wins over any lingering wait signal) and defaults false so existing call sites
+ * that omit it stay byte-identical.
+ *
+ * Pure; exported for unit tests.
+ *
+ * @param {{terminal: boolean, stale: boolean, hasError: boolean, waiting?: boolean, taskDone?: boolean, stopped?: boolean}} input
+ * @returns {'stale'|'in-progress'|'waiting'|'error'|'done'|'done-with-warning'|'stopped'}
+ */
+export function deriveRunStatus({ terminal, stale, hasError, waiting = false, taskDone = false, stopped = false }) {
+  if (stale) return 'stale';
+  // LIN-4622: a run the step-state rule says ended stopped (aborted, closed with no outcome) reads `stopped`, never done.
+  if (terminal) return hasError ? (taskDone ? 'done-with-warning' : 'error') : (stopped ? 'stopped' : 'done');
+  if (waiting) return 'waiting';
+  return 'in-progress';
+}
+
+/**
+ * Roll a run's ENRICHED loops up to a run-level waiting signal (LIN-1005):
+ * `{ waiting, message }`. `waiting` is true when a chain TAIL loop is waiting on a
+ * human; `message` is the first available waiting (`[blocked]`) text (falling back to
+ * the waiting run's agent summary) so the UI can show the actual message rather
+ * than a manufactured taxonomy. Pure; the single truth shared by the feed payload
+ * and the run-page banner so they can never disagree.
+ *
+ * LIN-1341 (RC2, block-then-replied): a loop that has since been followed up on
+ * WITHIN THIS RUN is superseded by its follower and excluded from the
+ * rollup — otherwise a reply that resolves a `[blocked]` loop would leave the
+ * run waiting forever, since feedback is append-only per loop and the
+ * original loop's last marker never changes. A loop nothing in the run
+ * resumes (the common case, and every chain's tail) still counts, so an
+ * ordinary standalone block is unaffected; a run with several independent
+ * chains/workers evaluates each chain's own tail.
+ *
+ * Exported for unit tests (LIN-1478) — the supersede characterization/agreement
+ * test asserts this against `lib/render-run.js`'s per-run mirror directly.
+ *
+ * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
+ * @returns {{
+ *   waiting: boolean,
+ *   message: string|null,
+ *   producerLoopId: string|null,
+ *   decision: Object|null,
+ *   decisionCase: Array
+ * }} `message`/`producerLoopId`/`decision`/`decisionCase` all come from the
+ *   SAME loop — the first non-superseded, waiting loop whose
+ *   `waitingMessage || agentSummary` is truthy (one producer, always). If
+ *   `waiting` is true but no waiting loop has message text, all four stay
+ *   null/empty — a provenance pointer is meaningless without a message to
+ *   attach it to, so a message-less loop's decision is never surfaced this way.
+ */
+export function deriveRunWaiting(enrichedLoops) {
+  let waiting = false;
+  let message = null;
+  let producerLoopId = null;
+  let decision = null;
+  let decisionCase = [];
+  let foundProducer = false;
+  for (const l of waitingLoops(enrichedLoops)) {
+    waiting = true;
+    if (foundProducer) continue;
+    const text = l.waitingMessage || l.agentSummary || null;
+    if (!text) continue;
+    foundProducer = true;
+    message = text;
+    producerLoopId = l.loopId;
+    decision = l.decision || null;
+    decisionCase = Array.isArray(l.decisionCase) ? l.decisionCase : [];
+  }
+  return { waiting, message, producerLoopId, decision, decisionCase };
+}
+
+/**
+ * The loops a run is waiting on, in the order they were given (LIN-3983):
+ * every non-superseded loop whose step is waiting on you, by the step-state rule
+ * (LIN-4622: `stepStateOfLoop`, lib/step-state.js; it read the loop's own markers
+ * through `loopIsWaiting` before). This is the one copy of that filter;
+ * `deriveRunWaiting` rolls it up for the run page, the task page and the Runs
+ * page, which read its message and its asker.
+ *
+ * Pure, and read at read time from the step views a run read gives every loop.
+ *
+ * A caller that holds a fuller step reading than one loop's own (the run read's `stepOfLoop`, routes/dashboard-feed.js)
+ * injects it as `stepOf(loop)` -> state word; the filter itself stays this one.
+ *
+ * @param {Array<Object>} enrichedLoops - loops already run through `enrichLoop`
+ * @param {(loop: Object) => string} [stepOf] - a loop's step state; default the loop's own (`stepStateOfLoop`)
+ * @returns {Array<Object>}
+ */
+export function waitingLoops(enrichedLoops, stepOf = (l) => stepStateOfLoop(l).state) {
+  const supersededLoopIds = computeSupersededLoopIds(enrichedLoops);
+  return enrichedLoops.filter(l => l && !supersededLoopIds.has(l.loopId) && stepOf(l) === 'waiting');
+}
+
+/**
+ * Most-relevant activity timestamp for a run, used to sort the merged feed.
+ * Prefers the truthful completion time (terminal feedback marker) so a run that
+ * just finished sorts above an older still-running one.
+ *
+ * LIN-1477: also takes the lineage heartbeat (`loop.lineageLastActivityMs`,
+ * emitted by `lib/pipeline-loops.js`) into account, so a loop whose lineage has
+ * since beaten on a follow-up run reads as recently active even though ITS OWN
+ * timestamps predate that beat — the max of the two, never a replacement. This
+ * is the only lineage input into the activity clock; identity/terminal
+ * derivation elsewhere are untouched.
+ * @param {Object} loop
+ * @returns {number} epoch ms (0 when unknown)
+ */
+export function loopActivityMs(loop) {
+  const t = loop.completedAt || loop.agentTimestamp || loop.resolvedAt || loop.dispatchedAt;
+  const ownMs = toEpochMs(t) ?? 0;
+  const lineageMs = Number.isFinite(loop.lineageLastActivityMs) ? loop.lineageLastActivityMs : 0;
+  // LIN-4622: the step's last activity (its latest entry or take), the clock the step-state rule's 15 minutes read
+  // (`stepLastActivityAt`, carried by a run read), so the card's idle flag and the run rule share one notion of
+  // "recently active".
+  const stepMs = toEpochMs(loop.stepLastActivityAt) ?? 0;
+  const ms = Math.max(ownMs, lineageMs, stepMs);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * Peak tool-activity figure across a run's heartbeats — the single number the
+ * feed's metric chip renders. Pre-computing it lets the feed ship only the
+ * recent metrics tail instead of every heartbeat (an unbounded list on a long
+ * run), which was pure per-poll waste (LIN-608 memory follow-up).
+ * @param {Array<Object>} metrics
+ * @returns {number|null}
+ */
+export function peakToolCount(metrics) {
+  if (!Array.isArray(metrics)) return null;
+  let best = null;
+  for (const m of metrics) {
+    const v = m && m.total != null ? m.total : (m ? m.toolCount : null);
+    if (v != null && (best == null || v > best)) best = v;
+  }
+  return best;
+}
+
+/**
+ * Deterministic, cache-free live status line for a run's feed payload: the
+ * most-recently-active child's own agent summary (capped). This is the SAME
+ * fallback `liveStatusLine` derives, lifted onto the feed so a RUNNING run's
+ * status needs no extra per-poll workspace scan — the client renders
+ * `s.statusLine` directly instead of polling /session-summary every 5s. That
+ * per-poll re-scan (its gate churns on every heartbeat), multiplied by every
+ * active run, was the out-of-memory crash (LIN-608 memory follow-up).
+ * @param {Array<Object>} children - enriched child loops
+ * @returns {string}
+ */
+export function deriveFeedStatusLine(children) {
+  if (!Array.isArray(children) || !children.length) return '';
+  let best = null;
+  let bestMs = -Infinity;
+  for (const c of children) {
+    const ms = loopActivityMs(c);
+    if (ms >= bestMs) { bestMs = ms; best = c; }
+  }
+  const text = best && best.agentSummary ? String(best.agentSummary) : '';
+  return text.slice(0, 200);
+}
+
+/**
+ * The connected workspaces of a cookie session as the feeds tag them
+ * (`{ urlKey, name }`). Every Observation read here is scoped to
+ * `req.session.workspaces` and never fleet-wide (LIN-1728 plan constraint).
+ * @param {{workspaces?: Array<{urlKey: string, name?: string}>}} authSession
+ * @returns {Array<{urlKey: string, name: string|undefined}>}
+ */
+export function connectedWorkspaces(authSession) {
+  return (authSession.workspaces || []).map(w => ({ urlKey: w.urlKey, name: w.name }));
+}
