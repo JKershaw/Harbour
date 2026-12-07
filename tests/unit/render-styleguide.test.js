@@ -43,7 +43,7 @@ test('carries no deploy info (stable visual-regression baseline)', () => {
   // deployInfo is intentionally omitted, so the footer shows the static repo
   // link rather than a version/commit/date that would change per deploy.
   assert.doesNotMatch(html, /class="deploy-time"/);
-  assert.match(html, /github\.com\/JKershaw\/LinearViewer/);
+  assert.match(html, /github\.com\/JKershaw\/Harbour/);
 });
 
 test('renders the leaf button/input components with the shared stylesheet', () => {

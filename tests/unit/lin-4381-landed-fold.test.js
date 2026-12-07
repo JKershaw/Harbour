@@ -43,7 +43,7 @@ function run(overrides = {}) {
 }
 
 const landing = (overrides = {}) => ({
-  repo: 'JKershaw/LinearViewer',
+  repo: 'JKershaw/Harbour',
   mergedAt: ago(DAY_MS),
   issueIdentifier: 'LIN-1',
   ...overrides
@@ -134,25 +134,25 @@ describe('LIN-4381: foldPeriodicalRuns — landed', () => {
   test('a named lane matches equivalent spellings of its repo and no other repo', () => {
     const lane = spelling => fold({
       historyRows: [run({ repo: spelling })],
-      landings: [landing({ repo: 'JKershaw/LinearViewer' })]
+      landings: [landing({ repo: 'JKershaw/Harbour' })]
     })[0].repos.find(r => r.repo === spelling).state;
-    for (const spelling of ['LinearViewer', 'linearviewer', 'JKershaw/LinearViewer', 'jkershaw/linearviewer', 'https://github.com/JKershaw/LinearViewer', 'https://github.com/JKershaw/LinearViewer.git', 'JKershaw/LinearViewer/']) {
-      assert.equal(lane(spelling), 'landed', `lane "${spelling}" should match JKershaw/LinearViewer`);
+    for (const spelling of ['Harbour', 'harbour', 'JKershaw/Harbour', 'jkershaw/harbour', 'https://github.com/JKershaw/Harbour', 'https://github.com/JKershaw/Harbour.git', 'JKershaw/Harbour/']) {
+      assert.equal(lane(spelling), 'landed', `lane "${spelling}" should match JKershaw/Harbour`);
     }
-    for (const spelling of ['simple-dispatcher', 'someone/LinearViewer', 'LinearViewer2']) {
-      assert.equal(lane(spelling), 'recent', `lane "${spelling}" should not match JKershaw/LinearViewer`);
+    for (const spelling of ['simple-dispatcher', 'someone/Harbour', 'Harbour2']) {
+      assert.equal(lane(spelling), 'recent', `lane "${spelling}" should not match JKershaw/Harbour`);
     }
     // A named lane never matches a landing whose repo could not be read.
-    assert.equal(fold({ historyRows: [run({ repo: 'LinearViewer' })], landings: [landing({ repo: null })] })[0].repos[0].state, 'recent');
+    assert.equal(fold({ historyRows: [run({ repo: 'Harbour' })], landings: [landing({ repo: null })] })[0].repos[0].state, 'recent');
   });
 
   test('lanes are judged apart: a landing in one repo leaves another named lane recent', () => {
     const [result] = fold({
-      historyRows: [run({ repo: 'LinearViewer' }), run({ repo: 'simple-dispatcher' })],
+      historyRows: [run({ repo: 'Harbour' }), run({ repo: 'simple-dispatcher' })],
       landings: [landing({ repo: 'JKershaw/simple-dispatcher' })]
     });
     const byRepo = Object.fromEntries(result.repos.map(r => [r.repo, r.state]));
-    assert.deepEqual(byRepo, { LinearViewer: 'recent', 'simple-dispatcher': 'landed' });
+    assert.deepEqual(byRepo, { Harbour: 'recent', 'simple-dispatcher': 'landed' });
     assert.equal(result.state, 'landed');
   });
 
@@ -176,11 +176,11 @@ describe('LIN-4381: foldPeriodicalRuns — landed', () => {
   test('top level reads landed when it would read recent and some lane reads landed, even with a queue row on another lane', () => {
     const [result] = fold({
       queueRows: [run({ repo: 'simple-dispatcher', status: undefined, feedback: undefined })],
-      historyRows: [run({ repo: 'LinearViewer' })],
+      historyRows: [run({ repo: 'Harbour' })],
       landings: [landing()]
     });
     const byRepo = Object.fromEntries(result.repos.map(r => [r.repo, r.state]));
-    assert.deepEqual(byRepo, { 'simple-dispatcher': 'recent', LinearViewer: 'landed' });
+    assert.deepEqual(byRepo, { 'simple-dispatcher': 'recent', Harbour: 'landed' });
     assert.equal(result.state, 'landed');
   });
 

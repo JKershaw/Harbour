@@ -63,7 +63,7 @@ title: Harbour
 - ○ AI-assisted setup
   Copy this prompt into your preferred AI assistant:
   ---
-  I want to self-host Harbour. Repo: https://github.com/JKershaw/LinearViewer — Help me: 1) Clone and install dependencies, 2) Ask me which backend I want (Linear, GitHub Issues, Jira, or a local workspace that needs no keys) and set up only that one's credentials, as the README's Setup and .env.example describe, 3) Create .env with the required variables, 4) Run it. Walk me through each step.
+  I want to self-host Harbour. Repo: https://github.com/JKershaw/Harbour — Help me: 1) Clone and install dependencies, 2) Ask me which backend I want (Linear, GitHub Issues, Jira, or a local workspace that needs no keys) and set up only that one's credentials, as the README's Setup and .env.example describe, 3) Create .env with the required variables, 4) Run it. Walk me through each step.
   ---
   @identifier: LV-12
   @priority: 2
@@ -78,12 +78,12 @@ title: Harbour
 - ○ View on GitHub
   @identifier: LV-14
   @priority: 4
-  @url: https://github.com/JKershaw/LinearViewer
-  @linkText: github.com/JKershaw/LinearViewer
+  @url: https://github.com/JKershaw/Harbour
+  @linkText: github.com/JKershaw/Harbour
 - ○ Bugs & feature requests
   @identifier: LV-15
   @priority: 4
-  @url: https://github.com/JKershaw/LinearViewer/issues
+  @url: https://github.com/JKershaw/Harbour/issues
   @linkText: Submit on GitHub
 - ○ Built by John Kershaw
   @identifier: LV-16

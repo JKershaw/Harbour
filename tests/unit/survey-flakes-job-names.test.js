@@ -31,7 +31,7 @@ test('the exact-name check (flat JSON check-run objects) takes both unit jobs an
 });
 
 test('the text check (gh pr checks lines) matches the whole proxy name, not its prefix', () => {
-  const line = `${PROXY}\tfail\t3m\thttps://github.com/JKershaw/LinearViewer/actions/runs/123/job/456`;
+  const line = `${PROXY}\tfail\t3m\thttps://github.com/JKershaw/Harbour/actions/runs/123/job/456`;
   const hits = [...line.matchAll(JOB_G)].map((m) => m[0]);
   assert.deepEqual(hits, [PROXY]);
   assert.deepEqual([...'Unit tests\tpass'.matchAll(JOB_G)].map((m) => m[0]), ['Unit tests']);

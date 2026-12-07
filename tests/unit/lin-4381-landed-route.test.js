@@ -83,7 +83,7 @@ describe('LIN-4381: GET /api/proxy/periodicals over real stores', () => {
       issueId: null,
       issueIdentifier,
       by: 'close-out',
-      prUrl: `https://github.com/JKershaw/LinearViewer/pull/${n}`,
+      prUrl: `https://github.com/JKershaw/Harbour/pull/${n}`,
       headSha: `sha${n}`,
       merged: true,
       openFindings: { state: 'read', count: 0 },

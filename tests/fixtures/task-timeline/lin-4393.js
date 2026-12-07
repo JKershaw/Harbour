@@ -7,7 +7,7 @@
  * what the read reported: every lineage complete (`totalUsd` was a figure, `noTelemetryCount` 0), nothing truncated.
  * `pricedUsd` is the read's own; with no Harbour calls passed in (the timeline passes none) `totalUsd` equals it.
  *
- * The merge: PR #2377 (https://github.com/JKershaw/LinearViewer/pull/2377), GitHub `merged_at` 2026-11-08T15:34:51Z,
+ * The merge: PR #2377 (https://github.com/JKershaw/Harbour/pull/2377), GitHub `merged_at` 2026-11-08T15:34:51Z,
  * the time a close-out event records as `prMergedAt` (LIN-3713).
  */
 
@@ -381,7 +381,7 @@ export const LIN_4393_SESSIONS = [
 export const LIN_4393_PRICED_USD = 14.750145899999998;
 
 export const LIN_4393_MERGE_EVENTS = [
-  { by: 'close-out', merged: true, prUrl: 'https://github.com/JKershaw/LinearViewer/pull/2377', prMergedAt: '2026-11-08T15:34:51.000Z', at: '2026-11-08T15:35:20.000Z' },
+  { by: 'close-out', merged: true, prUrl: 'https://github.com/JKershaw/Harbour/pull/2377', prMergedAt: '2026-11-08T15:34:51.000Z', at: '2026-11-08T15:35:20.000Z' },
 ];
 
 /** A time after the task finished (its last session ended 15:48:21). */

@@ -34,8 +34,8 @@ import { lineagePrUrl } from '../../lib/dispatch-leftover.js';
 const LEFTOVERS_HEADING = '### Leftovers';
 import { prUrlOfFeedback } from '../../lib/dispatch-wake.js';
 
-const READ_PR = 'https://github.com/JKershaw/LinearViewer/pull/2357';
-const OWN_PR = 'https://github.com/JKershaw/LinearViewer/pull/2359';
+const READ_PR = 'https://github.com/JKershaw/Harbour/pull/2357';
+const OWN_PR = 'https://github.com/JKershaw/Harbour/pull/2359';
 
 /** The tail of LIN-4374's build feedback, in the order the runner posted it. */
 function lin4374Tail({ doneUrl = READ_PR } = {}) {
@@ -65,7 +65,7 @@ describe('LIN-4375 — prUrlOfFeedback: the session-reported PR wins', () => {
   });
 
   test('two PRs on one DONE: line: the first named wins (simple-dispatcher sessionPrs reads the same one)', () => {
-    const LV = 'https://github.com/JKershaw/LinearViewer/pull/2360';
+    const LV = 'https://github.com/JKershaw/Harbour/pull/2360';
     const SD = 'https://github.com/JKershaw/simple-dispatcher/pull/330';
     assert.equal(prUrlOfFeedback([{ message: `DONE: opened ${LV} and ${SD}` }]), LV);
   });

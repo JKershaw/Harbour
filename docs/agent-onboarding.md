@@ -103,4 +103,4 @@ No endpoint exists for these steps, so do not look for one or work around them.
 - {{BASE_URL}}/llms.txt: navigation and page structure
 - {{BASE_URL}}/api/proxy/instructions: the workspace API catalog (needs a token)
 - {{BASE_URL}}/library: the papers and essays behind Harbour
-- Self-hosting: the README at https://github.com/JKershaw/LinearViewer. This guide does not cover it.
+- Self-hosting: the README at https://github.com/JKershaw/Harbour. This guide does not cover it.

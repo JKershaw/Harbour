@@ -272,6 +272,7 @@
         "^lib/persist-binding\\.js$",
         "^lib/post-only-routes\\.js$",
         "^lib/public-origin\\.js$",
+        "^lib/public-repo\\.js$",
         "^lib/public-routes\\.js$",
         "^lib/rate-limit-store\\.js$",
         "^lib/refresh-[^/]*\\.js$",

@@ -820,7 +820,7 @@ describe('LIN-4398: a gate-marked Periodical review skips the two Surveys and st
 // Fixtures: the sibling PRs are the incident's (LIN-4492 #2464, LIN-4438's #2413, LIN-4467's #2444);
 // the note texts are the incident's headings with the bodies shortened, as the check notes quote them.
 describe('LIN-4497: the PR gate reads this ticket\'s own implementation run, not comment URLs', () => {
-  const PR = (n) => `https://github.com/JKershaw/LinearViewer/pull/${n}`;
+  const PR = (n) => `https://github.com/JKershaw/Harbour/pull/${n}`;
   const TS = (hm, ss = '00') => `2026-11-19T${hm}:${ss}.000Z`;
   const impl = (id, dispatched, feedback, extra = {}) => ({ id, kind: 'implementation', status: 'taken', dispatchedAt: dispatched, feedback, ...extra });
   const entry = (hm, message, extra = {}) => ({ message, timestamp: TS(hm), ...extra });

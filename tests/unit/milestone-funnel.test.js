@@ -208,7 +208,7 @@ describe('countByEntryRung — canonical map (LIN-2952)', () => {
 
 describe('isPullRequestUrl', () => {
   test('accepts a GitHub pull-request URL (the runner links.js canon) and nothing else', () => {
-    assert.equal(isPullRequestUrl('https://github.com/JKershaw/LinearViewer/pull/121'), true);
+    assert.equal(isPullRequestUrl('https://github.com/JKershaw/Harbour/pull/121'), true);
     assert.equal(isPullRequestUrl('https://github.com/o/r/pull/1/'), true);
     assert.equal(isPullRequestUrl('http://github.com/o/r/pull/1?x=1'), true);
     assert.equal(isPullRequestUrl('https://github.com/o/r/issues/1'), false);

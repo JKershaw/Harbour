@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scannedFiles } from './lib/docs-ci-scan.js';
+import { WORKSHOP_SLUG } from '../../lib/paper-citations.js';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -40,7 +41,8 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 // for the public tree does not loosen the workshop's check (LIN-4608 close-out).
 const MIN_FILES = 40;
 
-const REPO_API = /api\.github\.com\/repos\/jkershaw\/linearviewer\b/i;
+// The workshop's slug from its one home (lib/paper-citations.js, LIN-4612).
+const REPO_API = new RegExp(String.raw`api\.github\.com\/repos\/${WORKSHOP_SLUG}\b`, 'i');
 // A credential on the command: an Authorization header, or a token variable handed
 // to curl. Either one means the call is signed in.
 const CREDENTIAL = /authorization\s*:|\$\{?(?:GH_TOKEN|GITHUB_TOKEN)\b|-u\s+\S+:\S+/i;

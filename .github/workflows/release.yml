@@ -19,7 +19,7 @@ name: Release
 # switch (tests/unit/ci-workflow.test.js), and the public repo never sets
 # CI_RUNS_ON, so this always runs on GitHub's machines.
 #
-# The workshop (JKershaw/LinearViewer) holds this file too, and it reaches
+# The workshop repository holds this file too, and it reaches
 # Harbour through the export (scripts/export/manifest.json). The repository
 # guard on the job means a tag pushed anywhere else never publishes.
 # tests/unit/release-workflow.test.js holds each property above.

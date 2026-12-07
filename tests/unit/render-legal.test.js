@@ -113,7 +113,7 @@ describe('privacy page', () => {
   });
 
   test('does not use the public issues tracker as the deletion contact', () => {
-    assert.doesNotMatch(html, /github\.com\/JKershaw\/LinearViewer\/issues/);
+    assert.doesNotMatch(html, /github\.com\/JKershaw\/Harbour\/issues/);
   });
 
   test('shows a visible placeholder while no contact is set', () => {
@@ -217,7 +217,7 @@ describe('terms page', () => {
   test('links to the Privacy Policy and keeps the GitHub issues contact', () => {
     const terms = renderTermsOfService();
     assert.match(terms, /<a href="\/privacy">Privacy Policy<\/a>/);
-    assert.match(terms, /href="https:\/\/github\.com\/JKershaw\/LinearViewer\/issues"/);
+    assert.match(terms, /href="https:\/\/github\.com\/JKershaw\/Harbour\/issues"/);
   });
 });
 

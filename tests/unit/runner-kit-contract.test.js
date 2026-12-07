@@ -80,7 +80,9 @@ const TABLE = JSON.parse(fs.readFileSync(CONTRACT_PATH, 'utf8'));
 // simple-dispatcher re-copies from the merged commit and re-pins in LIN-4713.
 // LIN-4722: the `heartbeat` row's kit and difference cells (the kit's `wait` is now a producer, reversing LIN-3636);
 // `sd` and `version` are unchanged. simple-dispatcher re-copies from the merged commit and re-pins.
-const CONTRACT_SHA256 = '51d34c6bdfe6eb0d3386386a0dbaee37aed6a6653a2508b846c418b433881c23';
+// LIN-4612: the sample PR URLs name the public repository (JKershaw/Harbour), not the private workshop; no row's
+// meaning moves. simple-dispatcher re-copies from the merged commit and re-pins.
+const CONTRACT_SHA256 = '91500cce1d3b861caaca4ebb8231fe0957db21289abdacb396b4e1a4a52cceb7';
 
 const OWNER = 'acct-owner-1111';
 const NOW = Date.parse('2026-10-18T12:00:00.000Z');
@@ -628,7 +630,7 @@ describe('contract table shape', () => {
 // harbour", so it is fed bad rows (each must be rejected, for its own reason) and good rows of
 // each new area (each must be accepted).
 describe('checkRowShape rejects a half-specified row and accepts each area\'s shape', () => {
-  const PR = 'https://github.com/JKershaw/LinearViewer/pull/101';
+  const PR = 'https://github.com/JKershaw/Harbour/pull/101';
   const reportRow = (extra) => ({ area: 'report', case: 'c', item: { message: `DONE: opened ${PR}` }, sd: PR, ...extra });
   const sentinelRow = (extra) => ({ area: 'sentinel', case: 'c', item: { message: `DONE: opened ${PR}` }, sd: 'finished', ...extra });
   const rejects = (row, reason) => {
@@ -718,7 +720,7 @@ describe('LIN-4475 witnesses (session vocabulary and report rows)', () => {
   test('W-3: an http-scheme DONE: line has a row: SD canonical https, Harbour none, with a difference', () => {
     const row = reportRowLike(/http URL and a #x fragment/);
     assert.ok(row, 'no report row for the http-scheme case');
-    assert.equal(row.sd, 'https://github.com/JKershaw/LinearViewer/pull/101');
+    assert.equal(row.sd, 'https://github.com/JKershaw/Harbour/pull/101');
     assert.equal(row.harbour, null);
     assert.ok(typeof row.difference === 'string' && row.difference.length > 0);
   });
@@ -726,7 +728,7 @@ describe('LIN-4475 witnesses (session vocabulary and report rows)', () => {
   test('W-3: a DONE: line after U+2028 has a row where both readers give the PR', () => {
     const row = reportRowLike(/after U\+2028/);
     assert.ok(row, 'no report row for the U+2028 case');
-    assert.equal(row.sd, 'https://github.com/JKershaw/LinearViewer/pull/101');
+    assert.equal(row.sd, 'https://github.com/JKershaw/Harbour/pull/101');
     assert.equal(row.harbour, row.sd);
   });
 });

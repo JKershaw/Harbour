@@ -38,7 +38,7 @@
       "origin": "real: LIN-4499 comment 62f0d763-8a4c-477b-ad9b-16372d1be25c"
     },
     "63019b84-0e44-4608-b062-70dbb81f104f": {
-      "body": "https://github.com/JKershaw/LinearViewer/pull/2478 is the PR close-out would merge for LIN-4499 (head 9c7aac662).\n\nIt holds the five fix-sized items the whole-slice review named before merge: finding-1236e238 (a legacy sealed ask keeps its plan heading in the kept ticket section and the selector view), finding-53246d24 (three LIN-4458 pins), finding-6213ea11 (comments-only effort readout), finding-7e69b003 (finalizePrompt throw and the autopilot id block) and finding-e4d5ef72 (writer wording, comments only). Each test was mutation-checked and went red. CI (unit, unit-proxy, 4 E2E shards, secret scan) is running on that head.\n\nThe six slice PRs (#2472 to #2477) are already merged. No `## Blind read` names this PR yet, so the merge is held for one.",
+      "body": "https://github.com/JKershaw/Harbour/pull/2478 is the PR close-out would merge for LIN-4499 (head 9c7aac662).\n\nIt holds the five fix-sized items the whole-slice review named before merge: finding-1236e238 (a legacy sealed ask keeps its plan heading in the kept ticket section and the selector view), finding-53246d24 (three LIN-4458 pins), finding-6213ea11 (comments-only effort readout), finding-7e69b003 (finalizePrompt throw and the autopilot id block) and finding-e4d5ef72 (writer wording, comments only). Each test was mutation-checked and went red. CI (unit, unit-proxy, 4 E2E shards, secret scan) is running on that head.\n\nThe six slice PRs (#2472 to #2477) are already merged. No `## Blind read` names this PR yet, so the merge is held for one.",
       "createdAt": "2026-11-20T22:14:34.994Z",
       "id": "63019b84-0e44-4608-b062-70dbb81f104f",
       "origin": "real: LIN-4499 comment 63019b84-0e44-4608-b062-70dbb81f104f"
@@ -342,7 +342,7 @@
           "name": "LIN-4499 to 22:14 with close-out parked [pending]: the live wait holds the ticket, so no review or blind read is sent beside it",
           "runsNote": "synthetic run facts, in the shape lib/recent-runs.js gives: the review run ended done, and close-out parked [pending] reads running on its own row (LIN-4459). LIN-4499's real close-out was parked so, waiting for a blind read (\"the merge is held for one\", 22:14)",
           "statuses": {
-            "https://github.com/JKershaw/LinearViewer/pull/2478": {
+            "https://github.com/JKershaw/Harbour/pull/2478": {
               "checks": [],
               "head": {
                 "ref": "fix/lin-4499-close-out",
@@ -353,7 +353,7 @@
               "number": 2478,
               "readable": true,
               "ref": "9c7aac662",
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open"
             }
           },
@@ -392,7 +392,7 @@
           "name": "LIN-4499 to 22:14 with no live run: the note's new PR is work after review, so the blind-read route stands aside too",
           "runsNote": "synthetic run facts, in the shape lib/recent-runs.js gives: the review run ended done, and close-out parked [pending] reads running on its own row (LIN-4459). LIN-4499's real close-out was parked so, waiting for a blind read (\"the merge is held for one\", 22:14)",
           "statuses": {
-            "https://github.com/JKershaw/LinearViewer/pull/2478": {
+            "https://github.com/JKershaw/Harbour/pull/2478": {
               "checks": [],
               "head": {
                 "ref": "fix/lin-4499-close-out",
@@ -403,7 +403,7 @@
               "number": 2478,
               "readable": true,
               "ref": "9c7aac662",
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open"
             }
           },
@@ -670,7 +670,7 @@
           "id": "note-after-verdict",
           "name": "LIN-4499's plan-review Approve, then the 22:14 note: no person's comment since the verdict",
           "statuses": {
-            "https://github.com/JKershaw/LinearViewer/pull/2478": {
+            "https://github.com/JKershaw/Harbour/pull/2478": {
               "checks": [],
               "head": {
                 "ref": "fix/lin-4499-close-out",
@@ -681,7 +681,7 @@
               "number": 2478,
               "readable": true,
               "ref": "9c7aac662",
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open"
             }
           },
@@ -697,7 +697,7 @@
           "id": "ruling-after-verdict",
           "name": "the same with John's 20:27 ruling between: a person's comment since the verdict",
           "statuses": {
-            "https://github.com/JKershaw/LinearViewer/pull/2478": {
+            "https://github.com/JKershaw/Harbour/pull/2478": {
               "checks": [],
               "head": {
                 "ref": "fix/lin-4499-close-out",
@@ -708,7 +708,7 @@
               "number": 2478,
               "readable": true,
               "ref": "9c7aac662",
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open"
             }
           },
@@ -724,7 +724,7 @@
           "id": "person-after-note",
           "name": "the verdict, the note, then an unheaded person's comment (synthetic): that one is the person",
           "statuses": {
-            "https://github.com/JKershaw/LinearViewer/pull/2478": {
+            "https://github.com/JKershaw/Harbour/pull/2478": {
               "checks": [],
               "head": {
                 "ref": "fix/lin-4499-close-out",
@@ -735,7 +735,7 @@
               "number": 2478,
               "readable": true,
               "ref": "9c7aac662",
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open"
             }
           },
@@ -765,7 +765,7 @@
           "id": "lin-4499-to-22-14",
           "name": "LIN-4499's whole trail to 22:14: the latest person is the 20:27 ruling, not the 22:14 note",
           "statuses": {
-            "https://github.com/JKershaw/LinearViewer/pull/2478": {
+            "https://github.com/JKershaw/Harbour/pull/2478": {
               "checks": [],
               "head": {
                 "ref": "fix/lin-4499-close-out",
@@ -776,7 +776,7 @@
               "number": 2478,
               "readable": true,
               "ref": "9c7aac662",
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open"
             }
           },

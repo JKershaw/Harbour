@@ -324,14 +324,14 @@ describe('the Dispatch page links to where each way is set up (B2 entry point)',
 
 describe('the witness runbook link (LIN-3098 S5)', () => {
   test('points at the runbook file on GitHub main, and that file exists', () => {
-    assert.equal(RUNNER_WITNESS_RUNBOOK_URL, 'https://github.com/JKershaw/LinearViewer/blob/main/docs/runbooks/runner-hosted-witness.md');
+    assert.equal(RUNNER_WITNESS_RUNBOOK_URL, 'https://github.com/JKershaw/Harbour/blob/main/docs/runbooks/runner-hosted-witness.md');
     assert.ok(existsSync(join(ROOT, 'docs', 'runbooks', 'runner-hosted-witness.md')));
   });
 
   for (const state of ['owner']) {
     test(`${state}: the page links to it`, () => {
       const html = render(state);
-      assert.match(html, /<a href="https:\/\/github\.com\/JKershaw\/LinearViewer\/blob\/main\/docs\/runbooks\/runner-hosted-witness\.md"[^>]*data-testid="runner-setup-runbook-link"[^>]*>witness runbook<\/a>/);
+      assert.match(html, /<a href="https:\/\/github\.com\/JKershaw\/Harbour\/blob\/main\/docs\/runbooks\/runner-hosted-witness\.md"[^>]*data-testid="runner-setup-runbook-link"[^>]*>witness runbook<\/a>/);
     });
   }
 

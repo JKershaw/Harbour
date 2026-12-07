@@ -50,7 +50,7 @@ const runOf = (rounds, changes = []) => planReviewRunOf({ verdicts: rounds.map((
 const speech = (at, body) => ({ id: `finding-${at}`, at, accountId: 'john', says: body, ruling: false });
 const factsOf = (rounds, personFindings = [], changes = []) => planReviewFactsOf(runOf(rounds, changes), personFindings);
 // A change record first written at `at` for `ref` (the PR the work landed in).
-const landedChange = (at, ref = 'https://github.com/JKershaw/LinearViewer/pull/7') => ({ at, fields: { ref } });
+const landedChange = (at, ref = 'https://github.com/JKershaw/Harbour/pull/7') => ({ at, fields: { ref } });
 
 // A plan-review verdict comment as the thread carries it (the verdict itself is the record, not this text).
 const RC = (at, id = at) => ({ id, createdAt: at, body: `### Plan Review Verdict\n\nFinding.\n\n**Verdict: Request Changes.**` });
@@ -192,17 +192,17 @@ describe('plan-review verdict facts (LIN-3309 S2)', () => {
   });
 
   describe('work that landed after the latest verdict (FC 10c608df; LIN-4520, finding-ca44ecba: a change record, never a comment)', () => {
-    const summary = (at = '2026-01-03T00:00:00Z') => ({ createdAt: at, body: '**Implementation complete — PR opened: https://github.com/JKershaw/LinearViewer/pull/1748** (commit e1287c0c).' });
+    const summary = (at = '2026-01-03T00:00:00Z') => ({ createdAt: at, body: '**Implementation complete — PR opened: https://github.com/JKershaw/Harbour/pull/1748** (commit e1287c0c).' });
 
     test('a change record first written after the latest verdict is landed work, named by its PR', () => {
-      assert.equal(factsOf([apr('2026-01-01T00:00:00Z')], [], [landedChange('2026-01-03T00:00:00Z', 'https://github.com/JKershaw/LinearViewer/pull/1748')]).landed, 'https://github.com/JKershaw/LinearViewer/pull/1748');
+      assert.equal(factsOf([apr('2026-01-01T00:00:00Z')], [], [landedChange('2026-01-03T00:00:00Z', 'https://github.com/JKershaw/Harbour/pull/1748')]).landed, 'https://github.com/JKershaw/Harbour/pull/1748');
     });
 
     test('a PR a comment cites, or a code review after the latest verdict, is not landed work', () => {
       assert.equal(factsOf([apr('2026-01-01T00:00:00Z')], [summary()]).landed, null);
       const review = { createdAt: '2026-02-01T00:00:00Z', body: '## Review — LIN-3309\n\n### Verdict\nRequest Changes — F1' };
       assert.equal(factsOf([rr('2026-01-01T00:00:00Z')], [review]).landed, null);
-      const plannerCites = { createdAt: '2026-01-03T00:00:00Z', body: '**Plan revised in the description (Revision 2)**, grounded on https://github.com/JKershaw/LinearViewer/pull/1747.' };
+      const plannerCites = { createdAt: '2026-01-03T00:00:00Z', body: '**Plan revised in the description (Revision 2)**, grounded on https://github.com/JKershaw/Harbour/pull/1747.' };
       assert.equal(factsOf([rr('2026-01-02T00:00:00Z')], [plannerCites]).landed, null);
     });
 
@@ -220,7 +220,7 @@ describe('plan-review verdict facts (LIN-3309 S2)', () => {
 
 describe('the implementation fix-round brief (LIN-3309 S4)', () => {
   const issue = { identifier: 'LIN-3124', title: 'Cut over reads', description: 'd', state: { name: 'In Progress', type: 'started' } };
-  const PR_URL = 'https://github.com/JKershaw/LinearViewer/pull/1618';
+  const PR_URL = 'https://github.com/JKershaw/Harbour/pull/1618';
   // The records trail the brief reads (lib/task-standing.js trailForTicket): the review on record and the landing.
   const trailOf = (verdict, landing = [PR_URL]) => ({ review: verdict ? { verdict, at: '2026-01-01T00:00:00Z' } : null, landing });
   const ctx = (trail) => ({ parent: null, siblings: [], project: { name: 'P' }, children: [], comments: [], focusedChild: null, reviewRound: reviewRoundOf(trail) });
@@ -257,7 +257,7 @@ describe('the implementation fix-round brief (LIN-3309 S4)', () => {
   });
 
   test('a landing of more than one PR continues the same way', () => {
-    const prompt = generatePrompt('implementation', issue, ctx(trailOf('request-changes', [PR_URL, 'https://github.com/JKershaw/LinearViewer/pull/1619']))).prompt;
+    const prompt = generatePrompt('implementation', issue, ctx(trailOf('request-changes', [PR_URL, 'https://github.com/JKershaw/Harbour/pull/1619']))).prompt;
     assert.match(prompt, /\*\*Branch\*\*: Continue the existing branch/);
     assert.doesNotMatch(prompt, /pull\/1618|pull\/1619/);
   });

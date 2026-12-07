@@ -4,17 +4,15 @@ Area notes for `platform-and-plumbing` in the registry. Format and rules: README
 
 ## Lessons
 
-- A browser library served from `node_modules` is audited at the version the lockfile
-  resolves, not at the version its bundle embeds. `lib/vendor-assets.js` serves the
-  Chart.js bundle, which inlines `@kurkle/color` 0.3.2 while the lock
-  installs 0.3.4, so `npm audit` checks a copy the browser never runs. When you change what
-  this file serves, check the embedded versions in the served file (its banner and inlined
-  dependencies), not only `package-lock.json`. (Dependency & Supply-Chain Review, 10 Nov.)
-- A served-path boundary (`lib/vendor-assets.js`) is tested two ways, never by a probe list alone. Its structure: the
-  router holds exact routes only, one per allow-listed URL, with no `use()` mount. And raw requests: `fetch` collapses
-  dot segments before it sends, so a traversal probe over `fetch` really asks for the root server.js and proves nothing.
-  `tests/unit/shared-modules.test.js` sends them with `node:http`. LIN-4471's review found that a static mount of the
-  repo root passed every probe the list did not name; the structure test is what catches it.
+- `npm audit` checks the lockfile's versions, not what a served bundle inlines: `lib/vendor-assets.js` serves Chart.js
+  with `@kurkle/color` 0.3.2 inside while the lock installs 0.3.4. Changing what it serves, check the served file's
+  banner and inlined dependencies too (Dependency & Supply-Chain Review, 10 Nov.).
+- Harbour's source links build from `lib/public-repo.js`; the workshop slug is spelled once (`WORKSHOP_SLUG`,
+  `lib/paper-citations.js`). A fixture rewrite also moves pins in untouched tests: find each test reading the fixture
+  and run it (LIN-4612: the LIN-4467 witness sha failed only in CI).
+- A served-path boundary (`lib/vendor-assets.js`) is tested by structure (exact routes only, one per allowed URL, no
+  `use()` mount) and by raw `node:http` requests (`tests/unit/shared-modules.test.js`): `fetch` collapses dot
+  segments, so its traversal probes prove nothing. LIN-4471: a root static mount passed every probe the list missed.
 - The code censuses that read `tests/unit/helpers/shipped-sources.js` list files with `git ls-files`, so a new file is
   invisible to them until it is added. Run them after `git add`, not only on the working tree (LIN-4502: a census
   passed on an untracked file, failed once committed).

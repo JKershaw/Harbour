@@ -37,8 +37,8 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 
 const at = (d) => `2026-11-1${d}T10:00:00.000Z`;
-const LANDING_PR = 'https://github.com/JKershaw/LinearViewer/pull/2402';
-const NOTES_PR = 'https://github.com/JKershaw/LinearViewer/pull/2500';
+const LANDING_PR = 'https://github.com/JKershaw/Harbour/pull/2402';
+const NOTES_PR = 'https://github.com/JKershaw/Harbour/pull/2500';
 const HEAD_LANDING = 'aaaaaaa1111111';
 const HEAD_NOTES = 'bbbbbbb2222222';
 const HEAD_REOPEN = 'ccccccc3333333';
@@ -100,7 +100,7 @@ describe('(a) trail facts around an audit notes PR on a Done ticket (LIN-4432, v
   // The reopen edge (beat 4). Key: the landing close-out is the last close-out that does not merge
   // a notes PR (a PR an audit report links for the first time). Chosen over keying on the first
   // close-out, which would block a re-audit of a reopened ticket's second landing for good.
-  const REOPEN_PR = 'https://github.com/JKershaw/LinearViewer/pull/2600';
+  const REOPEN_PR = 'https://github.com/JKershaw/Harbour/pull/2600';
   const reopenReview = { createdAt: at(6), body: `## Review — LIN-1\n\nReviewed ${REOPEN_PR}.\n\n### Verdict\nApprove.\n\n### What CI Did Not Prove\n- L1 (inside): the reopened work.` };
   const reopenCloseOut = { createdAt: at(7), body: `## Close-out — LIN-1\n\nMerged ${REOPEN_PR}.` };
   const secondAudit = { createdAt: at(8), body: `## Retrospective audit — LIN-1\n\nNo claim failed.` };

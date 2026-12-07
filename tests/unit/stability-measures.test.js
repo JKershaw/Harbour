@@ -557,7 +557,7 @@ describe('the tracker read end to end, through a fake proxy', () => {
 // the change of the PR it read. The fixtures are the records the proxy reader folds (verdictFactsFromRecords), so the same
 // fold decides the facts the tests see. Landings are after the cutover (VERDICT_RECORDS_SINCE, 22 Nov 04:20Z) unless a
 // test says otherwise.
-const PR = (n, repo = 'JKershaw/LinearViewer') => `https://github.com/${repo}/pull/${n}`;
+const PR = (n, repo = 'JKershaw/Harbour') => `https://github.com/${repo}/pull/${n}`;
 const AFTER = (h, m = 0) => new Date(Date.parse('2026-11-13T00:00:00Z') + (h * 60 + m) * 60e3).toISOString().replace('.000Z', 'Z');
 const LATER = (h, m = 0) => new Date(Date.parse('2026-11-22T06:00:00Z') + (h * 60 + m) * 60e3).toISOString().replace('.000Z', 'Z');
 const ledgerWindow = (specs) => {
@@ -667,13 +667,13 @@ describe('measure 1: a landing counts as read only with a blind-read verdict nam
     const reads = [{ ticket: 'LIN-1', outcome: 'better', prs: [foreign], at: LATER(1, 5) }];
     assert.strictEqual(one(reads).value.read, 1, 'the number alone matches when the repository is unknown');
     // This repository's #20 has no change record (the one record names another repository's #20): it cannot be read.
-    const other = one(reads, undefined, { repo: 'JKershaw/LinearViewer' });
+    const other = one(reads, undefined, { repo: 'JKershaw/Harbour' });
     assert.strictEqual(other.status, STATUS.NOT_MEASURED);
     assert.match(other.reason, /^no landing could be read \(\w+ no change record names #20\)$/);
     const own = [{ ticket: 'LIN-1', outcome: 'better', prs: [PR(20)], at: LATER(1, 5) }];
-    assert.strictEqual(one(own, undefined, { repo: 'jkershaw/linearviewer' }).value.read, 1, 'GitHub owner and name ignore case (prOf, lib/run-ledger.js)');
-    assert.deepStrictEqual([repoSlugOf('https://github.com/JKershaw/LinearViewer.git\n'), repoSlugOf('git@github.com:JKershaw/LinearViewer.git'), repoSlugOf('/tmp/x')],
-      ['JKershaw/LinearViewer', 'JKershaw/LinearViewer', null]);
+    assert.strictEqual(one(own, undefined, { repo: 'jkershaw/harbour' }).value.read, 1, 'GitHub owner and name ignore case (prOf, lib/run-ledger.js)');
+    assert.deepStrictEqual([repoSlugOf('https://github.com/JKershaw/Harbour.git\n'), repoSlugOf('git@github.com:JKershaw/Harbour.git'), repoSlugOf('/tmp/x')],
+      ['JKershaw/Harbour', 'JKershaw/Harbour', null]);
   });
 });
 
@@ -1232,7 +1232,7 @@ test('the CLI reads waiting.harbour from the records at each endpoint commit\'s 
 test('measure 1 reads the verdict records through --api and counts the window\'s landings by outcome', async () => {
   const repo = makeRepo();
   const fake = mkdtempSync(join(tmpdir(), 'stability-gh-'));
-  const lv = (n) => `https://github.com/JKershaw/LinearViewer/pull/${n}`;
+  const lv = (n) => `https://github.com/JKershaw/Harbour/pull/${n}`;
   const foreign = 'https://github.com/JKershaw/simple-dispatcher/pull/8';
   const records = {
     task: [{ kind: 'task', id: 'task-1', fields: { ref: 'LIN-1' } }, { kind: 'task', id: 'task-3', fields: { ref: 'LIN-3' } }],
@@ -1253,7 +1253,7 @@ test('measure 1 reads the verdict records through --api and counts the window\'s
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
-    repo.git('remote', 'add', 'origin', 'https://github.com/JKershaw/LinearViewer.git');
+    repo.git('remote', 'add', 'origin', 'https://github.com/JKershaw/Harbour.git');
     const base = repo.commit({ 'lib/a.js': 'const a = 0;\n' }, '2026-11-21T06:00:00Z', 'base');
     repo.commit({ 'lib/a.js': 'const a = 1;\n' }, '2026-11-21T07:00:00Z', 'LIN-4: before the verdict records (#4)');
     repo.commit({ 'lib/b.js': 'const b = 1;\n' }, '2026-11-22T11:00:00Z', 'LIN-1: add b (#5)');
@@ -1272,7 +1272,7 @@ test('measure 1 reads the verdict records through --api and counts the window\'s
       { env: { ...process.env, HARBOUR_LOCAL_BASE: '', PATH: `${fake}${delimiter}${process.env.PATH}` } },
       (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message)) : resolve({ json: JSON.parse(stdout), table: stderr }))));
     const blind = rowsOf(out.json).blind;
-    assert.deepStrictEqual([blind.status, blind.value.landings, blind.value.read, blind.value.repo], [STATUS.PARTIAL, 5, 1, 'JKershaw/LinearViewer']);
+    assert.deepStrictEqual([blind.status, blind.value.landings, blind.value.read, blind.value.repo], [STATUS.PARTIAL, 5, 1, 'JKershaw/Harbour']);
     assert.deepStrictEqual(blind.value.verdicts, { better: 1, same: 0, worse: 0 });
     // LIN-4 landed before the verdict records; LIN-3 is a merge landing (its ticket from the branch, its PR from "Merge
     // pull request #8"), and its verdict names simple-dispatcher's #8, not this repository's: no change record names
@@ -1304,7 +1304,7 @@ test('a window wholly before the verdict records reads no record and is not meas
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
-    repo.git('remote', 'add', 'origin', 'https://github.com/JKershaw/LinearViewer.git');
+    repo.git('remote', 'add', 'origin', 'https://github.com/JKershaw/Harbour.git');
     const base = repo.commit({ 'lib/a.js': 'const a = 0;\n' }, '2026-11-20T06:00:00Z', 'base');
     const head = repo.commit({ 'lib/a.js': 'const a = 1;\n' }, '2026-11-20T07:00:00Z', 'LIN-1: add a (#5)');
     writeFileSync(join(fake, 'gh'), '#!/bin/sh\necho "[]"\n');

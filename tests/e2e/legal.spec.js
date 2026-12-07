@@ -25,7 +25,7 @@ test.describe('Legal Pages', () => {
       await expect(page.locator('h2:has-text("Who can see it")')).toBeVisible();
       await expect(page.locator('h2:has-text("How long it is kept")')).toBeVisible();
       await expect(page.locator('h2:has-text("Getting your data deleted")')).toBeVisible();
-      await expect(page.locator('a[href*="github.com/JKershaw/LinearViewer/issues"]')).toHaveCount(0);
+      await expect(page.locator('a[href*="github.com/JKershaw/Harbour/issues"]')).toHaveCount(0);
     });
 
     test('has the shared footer, with Terms a link', async ({ page }) => {

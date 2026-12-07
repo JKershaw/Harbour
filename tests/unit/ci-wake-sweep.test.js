@@ -36,8 +36,8 @@ const PENDING = { ...PASSING, checks: [{ name: 'unit', conclusion: 'in_progress'
 
 describe('ci-wake-sweep: helpers', () => {
   test('prRefsFromPark reads the real park messages', () => {
-    const full = prRefsFromPark('Unit and four E2E jobs are still pending on https://github.com/JKershaw/LinearViewer/pull/1944');
-    assert.deepEqual(full.prs.map((p) => `${p.repo}#${p.number}`), ['JKershaw/LinearViewer#1944']);
+    const full = prRefsFromPark('Unit and four E2E jobs are still pending on https://github.com/JKershaw/Harbour/pull/1944');
+    assert.deepEqual(full.prs.map((p) => `${p.repo}#${p.number}`), ['JKershaw/Harbour#1944']);
     assert.equal(prRefsFromPark('PENDING-EXTERNAL: PR #1945 CI running').needsComments, true);
     const known = [{ repo: 'o/r', number: 1945, url: 'https://github.com/o/r/pull/1945' }, { repo: 'o/r', number: 7, url: 'https://github.com/o/r/pull/7' }];
     assert.deepEqual(prRefsFromPark('waiting on PR #1945', known).prs.map((p) => p.number), [1945]);

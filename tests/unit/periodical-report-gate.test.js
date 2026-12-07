@@ -56,7 +56,7 @@ describe('buildPeriodicalGateMarker / extractPeriodicalGateId round-trip', () =>
 
 // LIN-4533: the gate reads records. A run posts no comment: its report's change is its landing (the PR URLs of the
 // task's change records), and its second read is a verdict record (judgement adversarial-read) on that change.
-const PR = 'https://github.com/JKershaw/LinearViewer/pull/1223';
+const PR = 'https://github.com/JKershaw/Harbour/pull/1223';
 
 describe('hasReportEvidence', () => {
   test('a landing that names a GitHub pull, commit or blob URL is evidence', () => {

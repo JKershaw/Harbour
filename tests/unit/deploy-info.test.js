@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 import { getDeployInfo } from '../../lib/deploy-info.js';
 import { renderFrameFooter } from '../../lib/components/frame.js';
+import { PACKAGE_VERSION } from '../../lib/public-repo.js';
 
 // LIN-4568: the old footer went with the old bar; the deploy stamp is the frame footer's (renderFrameFooter).
 const renderPageFooter = ({ deployInfo }) => renderFrameFooter(deployInfo);
@@ -30,12 +31,12 @@ describe('getDeployInfo', () => {
   });
 
   test('empty env: all fields null (the || null convention)', () => {
-    assert.deepEqual(getDeployInfo(), { version: null, createdAt: null, commit: null });
+    assert.deepEqual(getDeployInfo(), { version: null, createdAt: null, commit: null, release: PACKAGE_VERSION });
   });
 
   test('Railway-shaped env: commit falls back to RAILWAY_GIT_COMMIT_SHA, version/createdAt stay null', () => {
     process.env.RAILWAY_GIT_COMMIT_SHA = 'abc1234def5678';
-    assert.deepEqual(getDeployInfo(), { version: null, createdAt: null, commit: 'abc1234def5678' });
+    assert.deepEqual(getDeployInfo(), { version: null, createdAt: null, commit: 'abc1234def5678', release: PACKAGE_VERSION });
   });
 
   test('neutral-first precedence: DEPLOY_COMMIT wins over RAILWAY_GIT_COMMIT_SHA', () => {
@@ -47,6 +48,7 @@ describe('getDeployInfo', () => {
       version: 'v1.2.3',
       createdAt: '2026-07-17T12:00:00Z',
       commit: 'neutral-sha',
+      release: PACKAGE_VERSION,
     });
   });
 
@@ -54,15 +56,17 @@ describe('getDeployInfo', () => {
     process.env.HEROKU_RELEASE_VERSION = 'v42';
     process.env.HEROKU_RELEASE_CREATED_AT = '2026-01-01T00:00:00Z';
     process.env.HEROKU_BUILD_COMMIT = 'herokusha';
-    assert.deepEqual(getDeployInfo(), { version: null, createdAt: null, commit: null });
+    assert.deepEqual(getDeployInfo(), { version: null, createdAt: null, commit: null, release: PACKAGE_VERSION });
   });
 });
 
 describe('footer deploy-info gate', () => {
-  test('renders the commit anchor when only commit is present (Railway fallback, no version)', () => {
-    const html = renderPageFooter({ deployInfo: { version: null, createdAt: null, commit: 'abc1234def5678' } });
-    assert.match(html, /class="footer-link"[^>]*>abc1234</);
-    assert.match(html, /href="https:\/\/github\.com\/JKershaw\/LinearViewer\/commit\/abc1234def5678"/);
+  test('renders the commit as text, and links the release, when only commit is present (Railway fallback, no version)', () => {
+    const html = renderPageFooter({ deployInfo: { version: null, createdAt: null, commit: 'abc1234def5678', release: '0.2.1' } });
+    assert.match(html, /<span class="deploy-commit">abc1234<\/span>/);
+    // LIN-4612: the public repository has fresh history, so no link names a workshop commit.
+    assert.doesNotMatch(html, /\/commit\//);
+    assert.match(stampOf(html), /^<a href="https:\/\/github\.com\/JKershaw\/Harbour\/tree\/v0\.2\.1"[^>]*>v0\.2\.1<\/a> · <span class="deploy-commit">abc1234/);
   });
 
   test('does not push an empty version part when version is absent', () => {
@@ -74,7 +78,7 @@ describe('footer deploy-info gate', () => {
   test('renders both version and commit when both are present', () => {
     const html = renderPageFooter({ deployInfo: { version: 'v1.2.3', createdAt: null, commit: 'abc1234def5678' } });
     const deployBlock = stampOf(html);
-    assert.match(deployBlock, /v1\.2\.3 · <a[^>]*class="footer-link"[^>]*>abc1234</);
+    assert.match(deployBlock, /v1\.2\.3 · <span class="deploy-commit">abc1234</);
   });
 
   test('invalid createdAt does not render "deployed undefined NaN"', () => {
@@ -87,6 +91,6 @@ describe('footer deploy-info gate', () => {
     const html = renderPageFooter({ deployInfo: {} });
     assert.doesNotMatch(html, /class="deploy-time"/);
     assert.doesNotMatch(html, /frame-footer__stamp/);
-    assert.match(html, /github\.com\/JKershaw\/LinearViewer/);
+    assert.match(html, /href="https:\/\/github\.com\/JKershaw\/Harbour"/);
   });
 });

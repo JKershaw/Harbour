@@ -1,8 +1,8 @@
 # Actions runner (self-hosted)
 
-Runs every GitHub Actions CI job for `JKershaw/LinearViewer` on John's Mac instead of GitHub's machines (LIN-4744). "Actions runner" here means a GitHub Actions self-hosted runner. It is not the dispatch runner in `runner-hosted-witness.md`.
+Runs every GitHub Actions CI job for a private Harbour repository (the workshop's) on John's Mac instead of GitHub's machines (LIN-4744). `OWNER/REPO` in the commands below is that repository. "Actions runner" here means a GitHub Actions self-hosted runner. It is not the dispatch runner in `runner-hosted-witness.md`.
 
-**Never register an Actions runner while the repo is public.** A `pull_request` run takes its workflow YAML from the PR, so anyone opening a PR can write `runs-on: harbour-ci`, whatever the repo variable says, and run their code on the laptop. Register only after LinearViewer is private (LIN-4606), and keep fork pull request workflows off (Settings → Actions → General).
+**Never register an Actions runner while the repo is public.** A `pull_request` run takes its workflow YAML from the PR, so anyone opening a PR can write `runs-on: harbour-ci`, whatever the repo variable says, and run their code on the laptop. Register only on a private repository (the workshop went private in LIN-4606), and keep fork pull request workflows off (Settings → Actions → General).
 
 ## How it fits together
 
@@ -63,13 +63,13 @@ Run this on the Mac, signed in to `gh` as the repo owner. Each runner gets a one
 ```bash
 V=$(gh release view -R actions/runner --json tagName -q .tagName | sed 's/^v//')
 for n in 1 2 3 4; do
-  TOKEN=$(gh api -X POST repos/JKershaw/LinearViewer/actions/runners/registration-token -q .token)
+  TOKEN=$(gh api -X POST repos/OWNER/REPO/actions/runners/registration-token -q .token)
   colima ssh -p harbour-ci -- bash -euc "
     mkdir -p ~/actions-runner-$n && cd ~/actions-runner-$n
     curl -fsSL -o runner.tgz https://github.com/actions/runner/releases/download/v$V/actions-runner-linux-arm64-$V.tar.gz
     tar xzf runner.tgz && rm runner.tgz
     sudo ./bin/installdependencies.sh > /dev/null
-    ./config.sh --unattended --url https://github.com/JKershaw/LinearViewer --token $TOKEN \
+    ./config.sh --unattended --url https://github.com/OWNER/REPO --token $TOKEN \
       --name harbour-ci-$n --labels harbour-ci --work _work --replace
     echo 'ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/harbour-ci/clean-work.sh' >> .env
     sudo ./svc.sh install && sudo ./svc.sh start"
@@ -81,7 +81,7 @@ Keep `--work _work`, because the hook acts only on a directory called `_work` di
 ## 4. Check they are online
 
 ```bash
-gh api repos/JKershaw/LinearViewer/actions/runners -q '.runners[] | [.name, .status, .busy, ([.labels[].name] | join(","))] | @tsv'
+gh api repos/OWNER/REPO/actions/runners -q '.runners[] | [.name, .status, .busy, ([.labels[].name] | join(","))] | @tsv'
 ```
 
 You should see four rows `harbour-ci-N  online  false  self-hosted,Linux,ARM64,harbour-ci`. If a runner is offline, the VM is probably stopped. Run `colima status harbour-ci`, or `colima ssh -p harbour-ci -- sudo systemctl status 'actions.runner.*'`.
@@ -91,18 +91,18 @@ You should see four rows `harbour-ci-N  online  false  self-hosted,Linux,ARM64,h
 Only after steps 1 to 4, with the repo private:
 
 ```bash
-gh variable set CI_RUNS_ON --body harbour-ci -R JKershaw/LinearViewer
+gh variable set CI_RUNS_ON --body harbour-ci -R OWNER/REPO
 ```
 
 Then open (or re-run) a PR and check `gh pr checks <n>` reports `CI success`. Check where each job ran (`runner_group_name` is `Default` for these runners, and `GitHub Actions` for GitHub's machines):
 
 ```bash
-gh api repos/JKershaw/LinearViewer/actions/runs/RUN_ID/jobs -q '.jobs[] | [.name, .conclusion, .runner_name, .runner_group_name] | @tsv'
+gh api repos/OWNER/REPO/actions/runs/RUN_ID/jobs -q '.jobs[] | [.name, .conclusion, .runner_name, .runner_group_name] | @tsv'
 ```
 
 In the same output, check that one runner took an E2E shard and later a host job (unit, secret scan or `CI success`), and that both passed. That proves the hook works on the real thing. To see the hook itself, look in the job's log, under "Set up runner", for the `clean-work:` lines.
 
-**Undo:** `gh variable delete CI_RUNS_ON -R JKershaw/LinearViewer`. New runs go back to GitHub's machines. Runs already queued for `harbour-ci` stay queued: cancel them and re-run. If the runners are offline when a PR opens, its jobs wait (up to 24 hours) and `CI success` never reports, so undo or start the VM.
+**Undo:** `gh variable delete CI_RUNS_ON -R OWNER/REPO`. New runs go back to GitHub's machines. Runs already queued for `harbour-ci` stay queued: cancel them and re-run. If the runners are offline when a PR opens, its jobs wait (up to 24 hours) and `CI success` never reports, so undo or start the VM.
 
 **Billing check, a week after the flip:** the jobs check above should show no `GitHub Actions` group. The billed minutes need the `user` scope: `gh auth refresh -h github.com -s user`, then `gh api users/JKershaw/settings/billing/usage`, or open github.com → Settings → Billing → Usage. Actions minutes should be near zero.
 
@@ -124,7 +124,7 @@ In the same output, check that one runner took an E2E shard and later a host job
 
 ```bash
 n=1
-TOKEN=$(gh api -X POST repos/JKershaw/LinearViewer/actions/runners/remove-token -q .token)
+TOKEN=$(gh api -X POST repos/OWNER/REPO/actions/runners/remove-token -q .token)
 colima ssh -p harbour-ci -- bash -euc "cd ~/actions-runner-$n && sudo ./svc.sh stop && sudo ./svc.sh uninstall && ./config.sh remove --token $TOKEN && cd && sudo rm -rf ~/actions-runner-$n"
 ```
 

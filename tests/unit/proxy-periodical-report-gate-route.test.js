@@ -47,7 +47,7 @@ function makeProvider({ description, comments = [] }) {
 
 // LIN-4533: the gate reads the task's standing from records (lib/task-standing.js standingForTicket). A fake records
 // store holds the task's change and verdict records as versions, in the shape lib/records-store.js returns.
-const PR = 'https://github.com/JKershaw/LinearViewer/pull/1223';
+const PR = 'https://github.com/JKershaw/Harbour/pull/1223';
 function recordsStoreOf(versions) {
   return {
     // A task's claim is keyed by the ticket identifier, as lib/records-store.js keys it: a UUID names no task.

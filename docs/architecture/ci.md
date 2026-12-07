@@ -4,30 +4,30 @@ Scope: GitHub Actions CI, for AI agents checking status with the signed-in `gh` 
 
 Check CI with the GitHub CLI, signed in: `gh auth status` must show a logged-in account on the host. The repository goes private (LIN-4606), and GitHub answers anonymous API requests for a private repository with 404, so an unauthenticated `curl` to the REST API reads as "not found", not as a CI result. `tests/unit/docs-ci-status-signed-in.test.js` fails if `CLAUDE.md` or a doc under `docs/` tells an agent to make that call.
 
-Pass `-R JKershaw/LinearViewer` when you are outside a clone of the repo; inside one, `gh` picks the repo up from the remote.
+Pass `-R OWNER/REPO`, the repository you are checking (the public one is `JKershaw/Harbour`), when you are outside a clone of it; inside one, `gh` picks the repo up from the remote and you can leave `-R` out.
 
 ### Check a Pull Request
 
 ```bash
 # The checks on a PR, by number (inside a clone, plain `gh pr checks` reads the current branch's PR)
-gh pr checks 123 -R JKershaw/LinearViewer
+gh pr checks 123 -R OWNER/REPO
 
 # The same, as JSON (the merge gate is the `CI success` check)
-gh pr checks 123 -R JKershaw/LinearViewer --json name,state,bucket,link
+gh pr checks 123 -R OWNER/REPO --json name,state,bucket,link
 
 # Wait for the checks to finish, stopping at the first failure
-gh pr checks 123 -R JKershaw/LinearViewer --watch --fail-fast
+gh pr checks 123 -R OWNER/REPO --watch --fail-fast
 ```
 
 ### Check Recent Runs
 
 ```bash
 # List recent workflow runs
-gh run list -R JKershaw/LinearViewer --limit 5 \
+gh run list -R OWNER/REPO --limit 5 \
   --json databaseId,status,conclusion,headBranch,displayTitle
 
 # Runs for one branch
-gh run list -R JKershaw/LinearViewer --branch BRANCH --limit 1 \
+gh run list -R OWNER/REPO --branch BRANCH --limit 1 \
   --json databaseId,status,conclusion,url
 ```
 
@@ -35,21 +35,21 @@ gh run list -R JKershaw/LinearViewer --branch BRANCH --limit 1 \
 
 ```bash
 # Get run status by ID
-gh run view RUN_ID -R JKershaw/LinearViewer --json status,conclusion,url
+gh run view RUN_ID -R OWNER/REPO --json status,conclusion,url
 
 # Get job details for a run
-gh run view RUN_ID -R JKershaw/LinearViewer --json jobs \
+gh run view RUN_ID -R OWNER/REPO --json jobs \
   -q '.jobs[] | {name, status, conclusion}'
 
 # Logs of the failed steps only
-gh run view RUN_ID -R JKershaw/LinearViewer --log-failed
+gh run view RUN_ID -R OWNER/REPO --log-failed
 ```
 
 ### Poll for Completion
 
 ```bash
 # Block until the run finishes; exits non-zero if it failed
-gh run watch RUN_ID -R JKershaw/LinearViewer --exit-status
+gh run watch RUN_ID -R OWNER/REPO --exit-status
 ```
 
 ### Status Values
@@ -65,7 +65,7 @@ gh run watch RUN_ID -R JKershaw/LinearViewer --exit-status
 
 Every job in every workflow says `runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-latest' }}` (LIN-4744). If the repo variable `CI_RUNS_ON` is unset, CI runs on GitHub's machines. If it is set to `harbour-ci`, CI runs on the self-hosted Actions runners: four Linux runners in a Colima VM on John's Mac, set up by `docs/runbooks/actions-runner.md`. Delete the variable to switch back. `tests/unit/ci-workflow.test.js` fails on any job, in any workflow file, that names its own machine. The required check is `CI success` either way. Never register a self-hosted runner while the repo is public.
 
-To see where a run's jobs ran: `gh api repos/JKershaw/LinearViewer/actions/runs/RUN_ID/jobs -q '.jobs[] | [.name, .runner_name, .runner_group_name] | @tsv'`. `GitHub Actions` is GitHub's machines; `Default` is the self-hosted runners.
+To see where a run's jobs ran: `gh api repos/OWNER/REPO/actions/runs/RUN_ID/jobs -q '.jobs[] | [.name, .runner_name, .runner_group_name] | @tsv'`. `GitHub Actions` is GitHub's machines; `Default` is the self-hosted runners.
 
 **Baseline run time** (on GitHub's machines, before the switch): the `Tests` workflow's median wall time over the last ten green runs on `main` was **8.0 minutes** (range 7.3 to 8.3), measured on 6 Dec 2026 with `gh run list --workflow test.yml --branch main --status success`. Compare the first runs on the Mac with it.
 

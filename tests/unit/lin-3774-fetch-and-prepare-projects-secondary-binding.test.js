@@ -64,7 +64,7 @@ const authError = () => Object.assign(new Error('Bad credentials'), { status: 40
 /** Linear-primary workspace: [linear (active), github (secondary)] unless `order` flips them. */
 function makeWorkspace({ ghExpiry = NOW - 1000, order = ['linear', 'github'] } = {}) {
   const linear = { provider: 'linear', scope: 'org-1', connectionId: 'a::linear::org-1' };
-  const github = { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: 'a::github::1' };
+  const github = { provider: 'github', scope: 'JKershaw/Harbour', connectionId: 'a::github::1' };
   setBindingCredential(linear, { token: 'lin-token', tokenExpiresAt: NOW + 3_600_000 });
   setBindingCredential(github, { token: 'stale-gh', tokenExpiresAt: ghExpiry });
   const byName = { linear, github };
@@ -143,7 +143,7 @@ describe('LIN-3774 fetchAndPrepareProjects — tag and degrade', () => {
   test('first pass: a secondary 401 is rethrown tagged with its binding (provider, scope, connectionId)', async () => {
     const { error, calls } = await run(makeWorkspace({ ghExpiry: NOW + 3_600_000 }), { githubFails: authError() });
     assert.equal(error.message, 'Bad credentials');
-    assert.deepEqual(plain(error.binding), { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: 'a::github::1' });
+    assert.deepEqual(plain(error.binding), { provider: 'github', scope: 'JKershaw/Harbour', connectionId: 'a::github::1' });
     assert.equal(calls.remint.length, 0, 'the proactive step does not fire on a fresh token');
   });
 
@@ -161,7 +161,7 @@ describe('LIN-3774 fetchAndPrepareProjects — tag and degrade', () => {
   test('retry pass: a secondary that still fails is degraded; the other source renders and degradedSources names it', async () => {
     const { value, error } = await run(makeWorkspace({ ghExpiry: NOW + 3_600_000 }), { githubFails: authError(), opts: { degradeSecondary: true } });
     assert.equal(error, undefined);
-    assert.deepEqual(plain(value.degradedSources), [{ provider: 'github', scope: 'JKershaw/LinearViewer' }]);
+    assert.deepEqual(plain(value.degradedSources), [{ provider: 'github', scope: 'JKershaw/Harbour' }]);
     assert.equal(value.organizationName, 'linear-org');
     assert.deepEqual(plain(value.teams), [{ id: 'lt', name: 'Eng' }]);
     assert.equal(value.trees.length, 1, 'only the linear project is rendered');
@@ -183,7 +183,7 @@ describe('LIN-3774 fetchAndPrepareProjects — tag and degrade', () => {
     const { value } = await run(makeWorkspace({ ghExpiry: NOW + 3_600_000, order: ['github', 'linear'] }), { githubFails: authError(), opts: { degradeSecondary: true } });
     assert.equal(value.organizationName, 'linear-org');
     assert.deepEqual(plain(value.teams), [{ id: 'lt', name: 'Eng' }]);
-    assert.deepEqual(plain(value.degradedSources), [{ provider: 'github', scope: 'JKershaw/LinearViewer' }]);
+    assert.deepEqual(plain(value.degradedSources), [{ provider: 'github', scope: 'JKershaw/Harbour' }]);
   });
 
   test('a single-binding workspace yields degradedSources: [] and the same result as before', async () => {
@@ -201,7 +201,7 @@ describe('LIN-3790 fetchAndPrepareProjects — legacy (not connection-backed) se
   /** Legacy Linear-primary workspace with a legacy GitHub secondary; `provider` may be undefined. */
   function legacyWorkspace({ provider = 'linear' } = {}) {
     const linear = { provider: 'linear', scope: 'org-1', credentials: { token: 'legacy-lin' } };
-    const github = { provider: 'github', scope: 'JKershaw/LinearViewer', credentials: { token: 'legacy-gh' } };
+    const github = { provider: 'github', scope: 'JKershaw/Harbour', credentials: { token: 'legacy-gh' } };
     const ws = { id: 'org-1', urlKey: 'lv', accessToken: 'legacy-lin', bindings: [linear, github] };
     if (provider) ws.provider = provider;
     return ws;
@@ -210,7 +210,7 @@ describe('LIN-3790 fetchAndPrepareProjects — legacy (not connection-backed) se
   test('retry pass: a legacy GitHub secondary that fails is degraded, the Linear source renders, and nothing is renewed', async () => {
     const { value, error, calls } = await run(legacyWorkspace(), { githubFails: authError(), opts: { degradeSecondary: true } });
     assert.equal(error, undefined);
-    assert.deepEqual(plain(value.degradedSources), [{ provider: 'github', scope: 'JKershaw/LinearViewer' }]);
+    assert.deepEqual(plain(value.degradedSources), [{ provider: 'github', scope: 'JKershaw/Harbour' }]);
     assert.equal(value.organizationName, 'linear-org');
     assert.equal(calls.remint.length, 0, 'a legacy binding has no renewal path');
   });
@@ -218,7 +218,7 @@ describe('LIN-3790 fetchAndPrepareProjects — legacy (not connection-backed) se
   test('first pass: a legacy secondary 401 still rethrows, tagged with an undefined connectionId', async () => {
     const { error } = await run(legacyWorkspace(), { githubFails: authError() });
     assert.equal(error.message, 'Bad credentials');
-    assert.deepEqual(plain(error.binding), { provider: 'github', scope: 'JKershaw/LinearViewer' });
+    assert.deepEqual(plain(error.binding), { provider: 'github', scope: 'JKershaw/Harbour' });
   });
 
   for (const provider of ['linear', undefined]) {

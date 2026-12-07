@@ -100,7 +100,7 @@ function rig({ remintThrows = false, remintNull = false } = {}) {
 /** A Linear-primary workspace with a secondary GitHub binding, hydrated like a request. */
 function workspace({ ghExpiry = NOW - 1000, hydrated = true, ghExtra = {}, bindingTokenExpiresAt } = {}) {
   const linear = { provider: 'linear', scope: 'org-1', connectionId: LIN_CONN };
-  const github = { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: GH_CONN, ...ghExtra };
+  const github = { provider: 'github', scope: 'JKershaw/Harbour', connectionId: GH_CONN, ...ghExtra };
   if (bindingTokenExpiresAt !== undefined) github.tokenExpiresAt = bindingTokenExpiresAt;
   setBindingCredential(linear, { token: 'lin-token', tokenExpiresAt: NOW + 3_600_000 });
   if (hydrated) setBindingCredential(github, { token: 'stale-token', tokenExpiresAt: ghExpiry });
@@ -307,7 +307,7 @@ describe('LIN-3774 bindingForError', () => {
   test('maps a tag to the live in-scope binding object', () => {
     const { seam } = rig();
     const ws = workspace();
-    const tag = { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: GH_CONN };
+    const tag = { provider: 'github', scope: 'JKershaw/Harbour', connectionId: GH_CONN };
     assert.equal(seam.bindingForError(ws, { binding: tag }), ws.bindings[1]);
   });
 
@@ -317,11 +317,11 @@ describe('LIN-3774 bindingForError', () => {
     assert.equal(seam.bindingForError(ws, new Error('x')), null);
     assert.equal(seam.bindingForError(ws, null), null);
     assert.equal(seam.bindingForError(ws, { binding: { provider: 'linear', scope: 'org-1', connectionId: LIN_CONN } }), null);
-    assert.equal(seam.bindingForError(ws, { binding: { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: 'other' } }), null);
+    assert.equal(seam.bindingForError(ws, { binding: { provider: 'github', scope: 'JKershaw/Harbour', connectionId: 'other' } }), null);
     // LIN-3790: an unhydrated secondary is still a SECONDARY (it degrades, renewal
     // is a no-op), so it resolves; it used to be null and took the active ladder.
     const unhydrated = workspace({ hydrated: false });
-    assert.equal(seam.bindingForError(unhydrated, { binding: { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: GH_CONN } }), unhydrated.bindings[1]);
+    assert.equal(seam.bindingForError(unhydrated, { binding: { provider: 'github', scope: 'JKershaw/Harbour', connectionId: GH_CONN } }), unhydrated.bindings[1]);
   });
 });
 

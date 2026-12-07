@@ -58,7 +58,7 @@ test('LIN-3510: the self-host prompt names no single backend as the setup path',
 
 test('LIN-3510: the self-host prompt keeps its clone, .env and run steps', async () => {
   const { prompt } = await selfHostCopy();
-  assert.match(prompt, /https:\/\/github\.com\/JKershaw\/LinearViewer/);
+  assert.match(prompt, /https:\/\/github\.com\/JKershaw\/Harbour/);
   assert.match(prompt, /Clone and install dependencies/i);
   assert.match(prompt, /\.env/);
   assert.match(prompt, /Run it/i);

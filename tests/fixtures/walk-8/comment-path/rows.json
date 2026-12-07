@@ -50,7 +50,7 @@
       "user": "agent"
     },
     "3ee20dfa5af8": {
-      "body": "**Beat 5/5 complete — P1a implemented and landed for review.**\n\n- **PR:** https://github.com/JKershaw/LinearViewer/pull/1716 (targets `main`; not merged)\n- **Head SHA after rebase:** `9eaea24a7f2b467d8a3de5aa74af6199f5796bd2` (rebase onto `origin/main` `f7461beb` was a no-op — main had not moved)\n- **CI (once, bounded): all green** — Unit tests `pass` (4m35s), E2E shard 1/4 `pass`, 2/4 `pass`, 3/4 `pass`, 4/4 `pass`, Secret scan (source) `pass`, **CI success `pass`** (run 37023247268).\n- **Local CI-equivalent:** `test:hermetic` 14602/14602 (zero non-loopback sockets), `test:hermetic:proxy` 14602/14602, secret-scan 0 findings.\n- **Dormant default:** golden `scoped-snapshot-golden.txt` + `autopilot-kickoff`/`prompt-templates`/`openrouter`/`completion-signals`/`prompt-size-budget` green (724/724), no ceiling moved; `git diff origin/main --stat` shows no template/prompt/manual/worker-lane/golden changes. The one existing-test edit is extending the four exact key-set pins in `lin-3134-default-path-characterization.test.js` with `stopAt` — a planned H1 shape extension, not a weakening.\n- **Scope:** P1a only. P1b (prompt block, ladder params, stepper bound) is LIN-3246.",
+      "body": "**Beat 5/5 complete — P1a implemented and landed for review.**\n\n- **PR:** https://github.com/JKershaw/Harbour/pull/1716 (targets `main`; not merged)\n- **Head SHA after rebase:** `9eaea24a7f2b467d8a3de5aa74af6199f5796bd2` (rebase onto `origin/main` `f7461beb` was a no-op — main had not moved)\n- **CI (once, bounded): all green** — Unit tests `pass` (4m35s), E2E shard 1/4 `pass`, 2/4 `pass`, 3/4 `pass`, 4/4 `pass`, Secret scan (source) `pass`, **CI success `pass`** (run 37023247268).\n- **Local CI-equivalent:** `test:hermetic` 14602/14602 (zero non-loopback sockets), `test:hermetic:proxy` 14602/14602, secret-scan 0 findings.\n- **Dormant default:** golden `scoped-snapshot-golden.txt` + `autopilot-kickoff`/`prompt-templates`/`openrouter`/`completion-signals`/`prompt-size-budget` green (724/724), no ceiling moved; `git diff origin/main --stat` shows no template/prompt/manual/worker-lane/golden changes. The one existing-test edit is extending the four exact key-set pins in `lin-3134-default-path-characterization.test.js` with `stopAt` — a planned H1 shape extension, not a weakening.\n- **Scope:** P1a only. P1b (prompt block, ladder params, stepper bound) is LIN-3246.",
       "createdAt": "2026-10-02T15:00:06.206Z",
       "id": "0bbc3888-1c15-4cf9-8681-e25421abed80"
     },
@@ -79,7 +79,7 @@
       "user": "agent"
     },
     "70b606b46895": {
-      "body": "**Autopilot (stepper) — implementation arc summary** (session `d06f1e1c`, warm worker root `645e8657`)\n\nFive implementation beats in one warm session; each judged against its commit + a re-run before advancing:\n1. Store persistence — `stopAt` at all four `lib/dispatch-store.js` run-scoped sites; witness `tests/unit/dispatch-store-stop-at.test.js` (0/5 unfixed → 5/5). `d742c7ed`\n2. Intake — dedicated validated `stopAt` field on `routes/dispatch.js` (only `'pr'`, fresh autopilot + issueIdentifier; 400 on abort/cascade/followUpTo/other kind). 10 route tests. `b8059753`\n3. Seam guard + relay — fresh `close-out` under a `stopAt:'pr'` run → 409 `CLOSE_OUT_IS_THE_PERSONS` (`err.closeOutRefusal`), after the budget guard, shared single run-row read; relayed via the extended `refuseIfBudgetExhausted` + sibling catch in session `/dispatch`. Seam + 5 relay-site tests. `2dbe7cb3`\n4. N1 child inheritance — factory stamp covers fused kickoff and two-step `/dispatch`; chain test proves a close-out under the stamped child is refused. `9eaea24a`\n5. Dormant default + landing — goldens / prompt / size-budget suites untouched and green; rebase on main was a no-op; PR https://github.com/JKershaw/LinearViewer/pull/1716 head `9eaea24a`, all 7 CI checks SUCCESS (Unit, E2E 1–4/4, Secret scan, CI success).\n\nFor review's attention: the only edit to an existing test adds `stopAt` to the exact key-set pins in `tests/unit/lin-3134-default-path-characterization.test.js` (planned H1 shape extension, exact-set assertion retained). No test assertions removed.\n\nWhat's left: independent `review`, then `close-out` (merge + Done). P1b (prompt block) stays with LIN-3246.",
+      "body": "**Autopilot (stepper) — implementation arc summary** (session `d06f1e1c`, warm worker root `645e8657`)\n\nFive implementation beats in one warm session; each judged against its commit + a re-run before advancing:\n1. Store persistence — `stopAt` at all four `lib/dispatch-store.js` run-scoped sites; witness `tests/unit/dispatch-store-stop-at.test.js` (0/5 unfixed → 5/5). `d742c7ed`\n2. Intake — dedicated validated `stopAt` field on `routes/dispatch.js` (only `'pr'`, fresh autopilot + issueIdentifier; 400 on abort/cascade/followUpTo/other kind). 10 route tests. `b8059753`\n3. Seam guard + relay — fresh `close-out` under a `stopAt:'pr'` run → 409 `CLOSE_OUT_IS_THE_PERSONS` (`err.closeOutRefusal`), after the budget guard, shared single run-row read; relayed via the extended `refuseIfBudgetExhausted` + sibling catch in session `/dispatch`. Seam + 5 relay-site tests. `2dbe7cb3`\n4. N1 child inheritance — factory stamp covers fused kickoff and two-step `/dispatch`; chain test proves a close-out under the stamped child is refused. `9eaea24a`\n5. Dormant default + landing — goldens / prompt / size-budget suites untouched and green; rebase on main was a no-op; PR https://github.com/JKershaw/Harbour/pull/1716 head `9eaea24a`, all 7 CI checks SUCCESS (Unit, E2E 1–4/4, Secret scan, CI success).\n\nFor review's attention: the only edit to an existing test adds `stopAt` to the exact key-set pins in `tests/unit/lin-3134-default-path-characterization.test.js` (planned H1 shape extension, exact-set assertion retained). No test assertions removed.\n\nWhat's left: independent `review`, then `close-out` (merge + Done). P1b (prompt block) stays with LIN-3246.",
       "createdAt": "2026-10-02T15:00:49.259Z",
       "id": "af975d3d-636b-448c-975f-5fec41b0218e"
     },
@@ -113,7 +113,7 @@
       "user": "agent"
     },
     "7da83342e7e5": {
-      "body": "**Autopilot (stepper) run summary — LIN-3247 implementation arc**\n\nBeats run (one implementation kind; review is a separate, fresh step):\n1. Re-ground + verbatim extraction of the PR-state reader into `lib/github-pr-status.js` + fail-open wrapper (`7d8df8f2`). `tests/unit/chat-tools.test.js` untouched and green.\n2. S12 `lib/run-ledger.js` + 17 tests over real review comments (`1fc4ea6f`). Note: `large-dense.json` has no empty-ledger review; the real empty case came from `closeout-review.json`.\n3. S13 `lib/render-run-evidence.js`, `GET /workspace/:urlKey/api/run-evidence/:issueIdentifier` → `{ state, evidence, ledger, closeOut }`, one-call mount in `lib/render-session.js` (`39ae8d62`).\n4. Playwright spec `tests/e2e/run-evidence.spec.js` + hermetic GitHub stub (`02c8cf12`). The warm session hung after committing (no response for 60 min), and a fresh retry hung the same way before producing output. Both were worker-runner hangs; the beat-4 work itself had been pushed.\n5. Fresh session: rebased onto `main`, opened PR #1723, CI green.\n\nEvidence: PR https://github.com/JKershaw/LinearViewer/pull/1723 · head `d19684308b79ab621c67c0b8662d29819f49280e` · CI run https://github.com/JKershaw/LinearViewer/actions/runs/37039805843: Unit tests, E2E shards 1–4, Secret scan, `ci-success` all pass.\n\nWhat holds: the extraction is pinned by the unchanged chat-tools tests, the ledger reader is grounded in real comments, the fragments are guest-safe, and the full suite passes in CI.\nWhat's left: independent `review`, then `close-out` (merge + Done). The close-out press, merge check and events store stay with P3 (LIN-3248), and the page shell with LIN-2948.\n",
+      "body": "**Autopilot (stepper) run summary — LIN-3247 implementation arc**\n\nBeats run (one implementation kind; review is a separate, fresh step):\n1. Re-ground + verbatim extraction of the PR-state reader into `lib/github-pr-status.js` + fail-open wrapper (`7d8df8f2`). `tests/unit/chat-tools.test.js` untouched and green.\n2. S12 `lib/run-ledger.js` + 17 tests over real review comments (`1fc4ea6f`). Note: `large-dense.json` has no empty-ledger review; the real empty case came from `closeout-review.json`.\n3. S13 `lib/render-run-evidence.js`, `GET /workspace/:urlKey/api/run-evidence/:issueIdentifier` → `{ state, evidence, ledger, closeOut }`, one-call mount in `lib/render-session.js` (`39ae8d62`).\n4. Playwright spec `tests/e2e/run-evidence.spec.js` + hermetic GitHub stub (`02c8cf12`). The warm session hung after committing (no response for 60 min), and a fresh retry hung the same way before producing output. Both were worker-runner hangs; the beat-4 work itself had been pushed.\n5. Fresh session: rebased onto `main`, opened PR #1723, CI green.\n\nEvidence: PR https://github.com/JKershaw/Harbour/pull/1723 · head `d19684308b79ab621c67c0b8662d29819f49280e` · CI run https://github.com/JKershaw/Harbour/actions/runs/37039805843: Unit tests, E2E shards 1–4, Secret scan, `ci-success` all pass.\n\nWhat holds: the extraction is pinned by the unchanged chat-tools tests, the ledger reader is grounded in real comments, the fragments are guest-safe, and the full suite passes in CI.\nWhat's left: independent `review`, then `close-out` (merge + Done). The close-out press, merge check and events store stay with P3 (LIN-3248), and the page shell with LIN-2948.\n",
       "createdAt": "2026-10-02T17:25:12.958Z",
       "id": "4e283228-ca53-4c91-b9a0-744387fbb043"
     },
@@ -146,7 +146,7 @@
       "user": "agent"
     },
     "9ffde2a573d3": {
-      "body": "**LIN-3247 beat 5/5 (fresh session) — PR open, CI green.**\n\nPR: https://github.com/JKershaw/LinearViewer/pull/1723\nHead sha: `d19684308b79ab621c67c0b8662d29819f49280e` (rebased onto `main` @ `0924b595`)\n\nCI run: https://github.com/JKershaw/LinearViewer/actions/runs/37039805843\n\n| Gating check | Conclusion |\n| --- | --- |\n| Unit tests | ✅ pass (hermetic + proxy arms) |\n| E2E shard 1/4 | ✅ pass |\n| E2E shard 2/4 | ✅ pass |\n| E2E shard 3/4 | ✅ pass |\n| E2E shard 4/4 | ✅ pass |\n| Secret scan (source) | ✅ pass |\n| **CI success** | ✅ pass |\n\nLocal sanity before push: `node --test` over `chat-tools`, `github-pr-status`, `run-ledger`, `run-evidence`, `run-evidence-route`, `render-run-evidence`, `render-session` → **354 pass / 0 fail**; `git diff origin/main -- tests/unit/chat-tools.test.js` empty (behaviour-preserving extraction).\n\nRebase note: the only conflicts were with LIN-3250's run-page rework (it renamed the page's `sess-overview` section to `sess-run-header`). Resolved by keeping LIN-3250's structure and mounting the evidence fragment above it; updated the unit mount assertion and the e2e spec anchor from `.sess-overview` to `.sess-run-header`. No sibling changes dropped, no pre-existing test weakened.\n\nScope fence held: no close-out press / merge check / events store (P3 LIN-3248); no page shell/heading/paragraph (LIN-2948). **Not merged, not Done** — review and close-out are separate steps.\n",
+      "body": "**LIN-3247 beat 5/5 (fresh session) — PR open, CI green.**\n\nPR: https://github.com/JKershaw/Harbour/pull/1723\nHead sha: `d19684308b79ab621c67c0b8662d29819f49280e` (rebased onto `main` @ `0924b595`)\n\nCI run: https://github.com/JKershaw/Harbour/actions/runs/37039805843\n\n| Gating check | Conclusion |\n| --- | --- |\n| Unit tests | ✅ pass (hermetic + proxy arms) |\n| E2E shard 1/4 | ✅ pass |\n| E2E shard 2/4 | ✅ pass |\n| E2E shard 3/4 | ✅ pass |\n| E2E shard 4/4 | ✅ pass |\n| Secret scan (source) | ✅ pass |\n| **CI success** | ✅ pass |\n\nLocal sanity before push: `node --test` over `chat-tools`, `github-pr-status`, `run-ledger`, `run-evidence`, `run-evidence-route`, `render-run-evidence`, `render-session` → **354 pass / 0 fail**; `git diff origin/main -- tests/unit/chat-tools.test.js` empty (behaviour-preserving extraction).\n\nRebase note: the only conflicts were with LIN-3250's run-page rework (it renamed the page's `sess-overview` section to `sess-run-header`). Resolved by keeping LIN-3250's structure and mounting the evidence fragment above it; updated the unit mount assertion and the e2e spec anchor from `.sess-overview` to `.sess-run-header`. No sibling changes dropped, no pre-existing test weakened.\n\nScope fence held: no close-out press / merge check / events store (P3 LIN-3248); no page shell/heading/paragraph (LIN-2948). **Not merged, not Done** — review and close-out are separate steps.\n",
       "createdAt": "2026-10-02T17:24:19.890Z",
       "id": "3b125a93-3bb3-4e7a-a776-72547d3d3a49"
     },
@@ -263,7 +263,7 @@
       "user": "agent"
     },
     "f2e372977912": {
-      "body": "## Close-out — LIN-3245 (P1a)\n\n**Merged:** PR [#1716](https://github.com/JKershaw/LinearViewer/pull/1716) → `main`, merge commit `0f10ab0a96dcc16e694eaebdbff77ac279dc650b` (head `9eaea24a7f2b467d8a3de5aa74af6199f5796bd2`). Change verified on the landed commit: `stopAt` at all four `lib/dispatch-store.js` run-scoped sites (`addItem:465`, `_archiveItem:1068`, `_formatHistoryItem:1961`, `_formatItem:2848`), session-route intake `routes/dispatch.js:408-429/:700`, guard `lib/dispatch-factory.js:655`, N1 inheritance stamp `lib/dispatch-factory.js:1086`, relay `routes/proxy.js:885`.\n\n**Re-ground:** `origin/main` still the grounding SHA `f7461beb`; `git log --since=2026-10-02T14:37:45Z` over `routes/dispatch.js`, `lib/dispatch-store.js`, `lib/dispatch-factory.js`, `routes/proxy.js`, `routes/proxy-kickoff.js`, `routes/proxy-dispatch.js` returns zero commits — no drift, rebase current.\n\n**CI:** green on the exact commit `9eaea24a` — run `37023247268`: Unit tests, E2E shards 1/4–4/4, Secret scan, CI success all `pass`; `gh run view` → `headSha == 9eaea24a`, `conclusion: success`. Checked once, bounded.\n\n**Verdict:** Approve (review comment `3e984ba9-c93e-4fea-83b8-9890af4e107b`).\n\n### Ledger discharge (`### What CI Did Not Prove`)\n\n| Claim | In/Out | Discharge |\n|---|---|---|\n| No first-party launcher sends `stopAt`; nothing gated in production after merge | In | Done: `git grep stopAt` on the landed tree shows the only intake is the session route; no client/launcher outside `routes/dispatch.js`, `lib/dispatch-factory.js`, `lib/dispatch-store.js` sets it (remaining hits are the unrelated `adf.js` `stopAt` parameter). Dormant confirmed; real-world gating begins with P1b (LIN-3246). |\n| Production Mongo docs created before the deploy read `stopAt: null` | In | Done: `?? null` present at all four store sites on the landed commit (verified above); M4 null-path tests pass. No migration. |\n| Coordinator omitting `sessionId` bypasses the seam (plan row 4) | Out | Existing follow-up: LIN-2954 (credential-level control). |\n| Follow-up (stepped-beat) close-out into a `stopAt` run is admitted | Out (P1b) | Existing follow-up: LIN-3246 (stepper bound). |\n| Run page derives \"ready for close-out\" only for `stopAt` rows | Out | Existing follow-ups: LIN-3247/LIN-3248. |\n\nNo inside item left undischarged.\n\n### Findings (non-blocking)\n- **F1 (M7 survivor):** outside the P1a bounded class (stepped-beat/`followUpTo` freshness) → owned by LIN-3246.\n- **F2 (cosmetic \"dispatchs\" in three test titles):** accepted as non-gating; not edited so the reviewed green commit is preserved. No functional impact.\n\n**Follow-ups filed:** none new — every outside item already exists (LIN-2954, LIN-3246, LIN-3247, LIN-3248); linked/recorded here. No ruling raised.\n\n**Next:** P1b LIN-3246 (kickoff stop block, ladder params, stepper bound).\n",
+      "body": "## Close-out — LIN-3245 (P1a)\n\n**Merged:** PR [#1716](https://github.com/JKershaw/Harbour/pull/1716) → `main`, merge commit `0f10ab0a96dcc16e694eaebdbff77ac279dc650b` (head `9eaea24a7f2b467d8a3de5aa74af6199f5796bd2`). Change verified on the landed commit: `stopAt` at all four `lib/dispatch-store.js` run-scoped sites (`addItem:465`, `_archiveItem:1068`, `_formatHistoryItem:1961`, `_formatItem:2848`), session-route intake `routes/dispatch.js:408-429/:700`, guard `lib/dispatch-factory.js:655`, N1 inheritance stamp `lib/dispatch-factory.js:1086`, relay `routes/proxy.js:885`.\n\n**Re-ground:** `origin/main` still the grounding SHA `f7461beb`; `git log --since=2026-10-02T14:37:45Z` over `routes/dispatch.js`, `lib/dispatch-store.js`, `lib/dispatch-factory.js`, `routes/proxy.js`, `routes/proxy-kickoff.js`, `routes/proxy-dispatch.js` returns zero commits — no drift, rebase current.\n\n**CI:** green on the exact commit `9eaea24a` — run `37023247268`: Unit tests, E2E shards 1/4–4/4, Secret scan, CI success all `pass`; `gh run view` → `headSha == 9eaea24a`, `conclusion: success`. Checked once, bounded.\n\n**Verdict:** Approve (review comment `3e984ba9-c93e-4fea-83b8-9890af4e107b`).\n\n### Ledger discharge (`### What CI Did Not Prove`)\n\n| Claim | In/Out | Discharge |\n|---|---|---|\n| No first-party launcher sends `stopAt`; nothing gated in production after merge | In | Done: `git grep stopAt` on the landed tree shows the only intake is the session route; no client/launcher outside `routes/dispatch.js`, `lib/dispatch-factory.js`, `lib/dispatch-store.js` sets it (remaining hits are the unrelated `adf.js` `stopAt` parameter). Dormant confirmed; real-world gating begins with P1b (LIN-3246). |\n| Production Mongo docs created before the deploy read `stopAt: null` | In | Done: `?? null` present at all four store sites on the landed commit (verified above); M4 null-path tests pass. No migration. |\n| Coordinator omitting `sessionId` bypasses the seam (plan row 4) | Out | Existing follow-up: LIN-2954 (credential-level control). |\n| Follow-up (stepped-beat) close-out into a `stopAt` run is admitted | Out (P1b) | Existing follow-up: LIN-3246 (stepper bound). |\n| Run page derives \"ready for close-out\" only for `stopAt` rows | Out | Existing follow-ups: LIN-3247/LIN-3248. |\n\nNo inside item left undischarged.\n\n### Findings (non-blocking)\n- **F1 (M7 survivor):** outside the P1a bounded class (stepped-beat/`followUpTo` freshness) → owned by LIN-3246.\n- **F2 (cosmetic \"dispatchs\" in three test titles):** accepted as non-gating; not edited so the reviewed green commit is preserved. No functional impact.\n\n**Follow-ups filed:** none new — every outside item already exists (LIN-2954, LIN-3246, LIN-3247, LIN-3248); linked/recorded here. No ruling raised.\n\n**Next:** P1b LIN-3246 (kickoff stop block, ladder params, stepper bound).\n",
       "createdAt": "2026-10-02T15:08:59.966Z",
       "id": "6522575f-ad97-4465-9345-20d397144673"
     },
@@ -19351,7 +19351,7 @@
           "97e1cde859ad"
         ],
         "statuses": {
-          "https://github.com/JKershaw/LinearViewer/pull/1716": {
+          "https://github.com/JKershaw/Harbour/pull/1716": {
             "checks": [],
             "head": {
               "ref": "f",
@@ -19380,9 +19380,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "followsPerson": null,
@@ -19396,9 +19396,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "reason": "pr-unreadable",
             "refuses": "blind-read-missing",
@@ -19417,9 +19417,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "closed",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "followsPerson": "merged",
@@ -19433,9 +19433,9 @@
               "number": 1716,
               "open": false,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "closed",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "reason": null,
             "refuses": null,
@@ -19454,9 +19454,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "closed",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "followsPerson": "merged",
@@ -19470,9 +19470,9 @@
               "number": 1716,
               "open": false,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "closed",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "reason": null,
             "refuses": null,
@@ -19487,10 +19487,10 @@
             "blindRead": null,
             "now": {
               "checks": [],
-              "checksUrl": "https://github.com/JKershaw/LinearViewer/pull/1716/checks",
+              "checksUrl": "https://github.com/JKershaw/Harbour/pull/1716/checks",
               "headMoved": true,
               "headSha": "aaaaaaa1111111",
-              "prUrl": "https://github.com/JKershaw/LinearViewer/pull/1716",
+              "prUrl": "https://github.com/JKershaw/Harbour/pull/1716",
               "read": true,
               "state": "unknown"
             },
@@ -19524,9 +19524,9 @@
               "number": 1716,
               "open": false,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "closed",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "pressable": false,
             "prs": [
@@ -19538,9 +19538,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "closed",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -19561,7 +19561,7 @@
             "waitsOn": null
           },
           "prReads": [
-            "https://github.com/JKershaw/LinearViewer/pull/1716"
+            "https://github.com/JKershaw/Harbour/pull/1716"
           ]
         },
         "selector": {
@@ -19586,7 +19586,7 @@
               "verdicts": 0
             },
             "prUrls": [
-              "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "https://github.com/JKershaw/Harbour/pull/1716"
             ],
             "review": {
               "at": "2026-10-02T15:04:50.118Z",
@@ -19622,9 +19622,9 @@
               "number": 1716,
               "open": false,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "closed",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "pressable": false,
             "prs": [
@@ -19636,9 +19636,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "closed",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -19682,9 +19682,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -19705,11 +19705,11 @@
           },
           "prReads": {
             "chain": [
-              "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "https://github.com/JKershaw/Harbour/pull/1716"
             ],
             "ladderGuard": [],
             "stopAtGuard": [
-              "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "https://github.com/JKershaw/Harbour/pull/1716"
             ]
           },
           "route": {
@@ -19723,7 +19723,7 @@
           "closeOutAfterReview": true,
           "closeOutOnTrail": true,
           "landing": [
-            "https://github.com/JKershaw/LinearViewer/pull/1716"
+            "https://github.com/JKershaw/Harbour/pull/1716"
           ],
           "landingHasNotesPr": false,
           "notesPrs": [],
@@ -19779,7 +19779,7 @@
           "97e1cde859ad"
         ],
         "statuses": {
-          "https://github.com/JKershaw/LinearViewer/pull/1716": {
+          "https://github.com/JKershaw/Harbour/pull/1716": {
             "readable": false,
             "reason": "private",
             "state": "unknown"
@@ -19800,9 +19800,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "followsPerson": null,
@@ -19816,9 +19816,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "reason": "pr-unreadable",
             "refuses": "blind-read-missing",
@@ -19837,9 +19837,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "followsPerson": null,
@@ -19853,9 +19853,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "reason": "blind-read-missing",
             "refuses": "blind-read-missing",
@@ -19874,9 +19874,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "followsPerson": null,
@@ -19890,9 +19890,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "reason": "blind-read-missing",
             "refuses": "blind-read-missing",
@@ -19910,7 +19910,7 @@
               "checksUrl": null,
               "headMoved": false,
               "headSha": null,
-              "prUrl": "https://github.com/JKershaw/LinearViewer/pull/1716",
+              "prUrl": "https://github.com/JKershaw/Harbour/pull/1716",
               "read": false,
               "state": "unknown"
             },
@@ -19944,9 +19944,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "pressable": false,
             "prs": [
@@ -19958,9 +19958,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -19981,7 +19981,7 @@
             "waitsOn": "blind-read"
           },
           "prReads": [
-            "https://github.com/JKershaw/LinearViewer/pull/1716"
+            "https://github.com/JKershaw/Harbour/pull/1716"
           ]
         },
         "selector": {
@@ -20006,7 +20006,7 @@
               "verdicts": 0
             },
             "prUrls": [
-              "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "https://github.com/JKershaw/Harbour/pull/1716"
             ],
             "review": {
               "at": "2026-10-02T15:04:50.118Z",
@@ -20042,9 +20042,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "pressable": false,
             "prs": [
@@ -20056,9 +20056,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -20102,9 +20102,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -20125,11 +20125,11 @@
           },
           "prReads": {
             "chain": [
-              "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "https://github.com/JKershaw/Harbour/pull/1716"
             ],
             "ladderGuard": [],
             "stopAtGuard": [
-              "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "https://github.com/JKershaw/Harbour/pull/1716"
             ]
           },
           "route": {
@@ -20157,9 +20157,9 @@
               "number": 1716,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+              "url": "https://github.com/JKershaw/Harbour/pull/1716"
             },
             "pressable": false,
             "prs": [
@@ -20171,9 +20171,9 @@
                 "number": 1716,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1716"
+                "url": "https://github.com/JKershaw/Harbour/pull/1716"
               }
             ],
             "ready": false,
@@ -20198,7 +20198,7 @@
           "closeOutAfterReview": true,
           "closeOutOnTrail": true,
           "landing": [
-            "https://github.com/JKershaw/LinearViewer/pull/1716"
+            "https://github.com/JKershaw/Harbour/pull/1716"
           ],
           "landingHasNotesPr": false,
           "notesPrs": [],
@@ -20250,7 +20250,7 @@
           "e1ed4e41fbae"
         ],
         "statuses": {
-          "https://github.com/JKershaw/LinearViewer/pull/1723": {
+          "https://github.com/JKershaw/Harbour/pull/1723": {
             "checks": [],
             "head": {
               "ref": "f",
@@ -20279,9 +20279,9 @@
                 "number": 1723,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "followsPerson": null,
@@ -20295,9 +20295,9 @@
               "number": 1723,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "reason": "pr-unreadable",
             "refuses": null,
@@ -20316,9 +20316,9 @@
                 "number": 1723,
                 "open": true,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "open",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "followsPerson": null,
@@ -20332,9 +20332,9 @@
               "number": 1723,
               "open": true,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "reason": "review-not-approve",
             "refuses": null,
@@ -20353,9 +20353,9 @@
                 "number": 1723,
                 "open": true,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "open",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "followsPerson": null,
@@ -20369,9 +20369,9 @@
               "number": 1723,
               "open": true,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "reason": "review-not-approve",
             "refuses": null,
@@ -20386,10 +20386,10 @@
             "blindRead": null,
             "now": {
               "checks": [],
-              "checksUrl": "https://github.com/JKershaw/LinearViewer/pull/1723/checks",
+              "checksUrl": "https://github.com/JKershaw/Harbour/pull/1723/checks",
               "headMoved": true,
               "headSha": "aaaaaaa1111111",
-              "prUrl": "https://github.com/JKershaw/LinearViewer/pull/1723",
+              "prUrl": "https://github.com/JKershaw/Harbour/pull/1723",
               "read": true,
               "state": "unknown"
             },
@@ -20423,9 +20423,9 @@
               "number": 1723,
               "open": true,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "pressable": false,
             "prs": [
@@ -20437,9 +20437,9 @@
                 "number": 1723,
                 "open": true,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "open",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "ready": false,
@@ -20460,7 +20460,7 @@
             "waitsOn": null
           },
           "prReads": [
-            "https://github.com/JKershaw/LinearViewer/pull/1723"
+            "https://github.com/JKershaw/Harbour/pull/1723"
           ]
         },
         "selector": {
@@ -20485,7 +20485,7 @@
               "verdicts": 0
             },
             "prUrls": [
-              "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "https://github.com/JKershaw/Harbour/pull/1723"
             ],
             "review": {
               "at": "2026-10-02T18:55:00.628Z",
@@ -20521,9 +20521,9 @@
               "number": 1723,
               "open": true,
               "readable": true,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": "open",
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "pressable": false,
             "prs": [
@@ -20535,9 +20535,9 @@
                 "number": 1723,
                 "open": true,
                 "readable": true,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": "open",
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "ready": false,
@@ -20559,11 +20559,11 @@
           "ladderGuard": null,
           "prReads": {
             "chain": [
-              "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "https://github.com/JKershaw/Harbour/pull/1723"
             ],
             "ladderGuard": [],
             "stopAtGuard": [
-              "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "https://github.com/JKershaw/Harbour/pull/1723"
             ]
           },
           "route": {
@@ -20577,7 +20577,7 @@
           "closeOutAfterReview": false,
           "closeOutOnTrail": false,
           "landing": [
-            "https://github.com/JKershaw/LinearViewer/pull/1723"
+            "https://github.com/JKershaw/Harbour/pull/1723"
           ],
           "landingHasNotesPr": false,
           "notesPrs": [],
@@ -20629,7 +20629,7 @@
           "e1ed4e41fbae"
         ],
         "statuses": {
-          "https://github.com/JKershaw/LinearViewer/pull/1723": {
+          "https://github.com/JKershaw/Harbour/pull/1723": {
             "readable": false,
             "reason": "private",
             "state": "unknown"
@@ -20650,9 +20650,9 @@
                 "number": 1723,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "followsPerson": null,
@@ -20666,9 +20666,9 @@
               "number": 1723,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "reason": "pr-unreadable",
             "refuses": null,
@@ -20687,9 +20687,9 @@
                 "number": 1723,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "followsPerson": null,
@@ -20703,9 +20703,9 @@
               "number": 1723,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "reason": "pr-unreadable",
             "refuses": null,
@@ -20724,9 +20724,9 @@
                 "number": 1723,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "followsPerson": null,
@@ -20740,9 +20740,9 @@
               "number": 1723,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "reason": "pr-unreadable",
             "refuses": null,
@@ -20760,7 +20760,7 @@
               "checksUrl": null,
               "headMoved": false,
               "headSha": null,
-              "prUrl": "https://github.com/JKershaw/LinearViewer/pull/1723",
+              "prUrl": "https://github.com/JKershaw/Harbour/pull/1723",
               "read": false,
               "state": "unknown"
             },
@@ -20794,9 +20794,9 @@
               "number": 1723,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "pressable": false,
             "prs": [
@@ -20808,9 +20808,9 @@
                 "number": 1723,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "ready": false,
@@ -20831,7 +20831,7 @@
             "waitsOn": null
           },
           "prReads": [
-            "https://github.com/JKershaw/LinearViewer/pull/1723"
+            "https://github.com/JKershaw/Harbour/pull/1723"
           ]
         },
         "selector": {
@@ -20856,7 +20856,7 @@
               "verdicts": 0
             },
             "prUrls": [
-              "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "https://github.com/JKershaw/Harbour/pull/1723"
             ],
             "review": {
               "at": "2026-10-02T18:55:00.628Z",
@@ -20892,9 +20892,9 @@
               "number": 1723,
               "open": false,
               "readable": false,
-              "repo": "JKershaw/LinearViewer",
+              "repo": "JKershaw/Harbour",
               "state": null,
-              "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "url": "https://github.com/JKershaw/Harbour/pull/1723"
             },
             "pressable": false,
             "prs": [
@@ -20906,9 +20906,9 @@
                 "number": 1723,
                 "open": false,
                 "readable": false,
-                "repo": "JKershaw/LinearViewer",
+                "repo": "JKershaw/Harbour",
                 "state": null,
-                "url": "https://github.com/JKershaw/LinearViewer/pull/1723"
+                "url": "https://github.com/JKershaw/Harbour/pull/1723"
               }
             ],
             "ready": false,
@@ -20930,11 +20930,11 @@
           "ladderGuard": null,
           "prReads": {
             "chain": [
-              "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "https://github.com/JKershaw/Harbour/pull/1723"
             ],
             "ladderGuard": [],
             "stopAtGuard": [
-              "https://github.com/JKershaw/LinearViewer/pull/1723"
+              "https://github.com/JKershaw/Harbour/pull/1723"
             ]
           },
           "route": {
@@ -20948,7 +20948,7 @@
           "closeOutAfterReview": false,
           "closeOutOnTrail": false,
           "landing": [
-            "https://github.com/JKershaw/LinearViewer/pull/1723"
+            "https://github.com/JKershaw/Harbour/pull/1723"
           ],
           "landingHasNotesPr": false,
           "notesPrs": [],

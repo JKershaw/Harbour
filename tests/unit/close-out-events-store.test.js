@@ -14,7 +14,7 @@ import assert from 'node:assert';
 import { CloseOutEventsStore, validateCloseOutEvent, CLOSE_OUT_BY, MERGED_SINCE_LIMIT } from '../../lib/close-out-events-store.js';
 import { createMangoTmpdir } from '../fixtures/mango-tmpdir.js';
 
-const PR_URL = 'https://github.com/JKershaw/LinearViewer/pull/41';
+const PR_URL = 'https://github.com/JKershaw/Harbour/pull/41';
 
 const personMerge = (over = {}) => ({
   urlKey: 'ws',
@@ -268,7 +268,7 @@ describe('CloseOutEventsStore.clear', () => {
   test('deletes only the named workspace\'s events (the test-only clear seam)', async () => {
     const store = new CloseOutEventsStore({ collection: harness.freshDb().collection('close-out-events') });
     await store.record(personMerge());
-    await store.record(personMerge({ urlKey: 'other-ws', prUrl: 'https://github.com/JKershaw/LinearViewer/pull/77' }));
+    await store.record(personMerge({ urlKey: 'other-ws', prUrl: 'https://github.com/JKershaw/Harbour/pull/77' }));
     assert.strictEqual(await store.clear('ws'), 1);
     assert.strictEqual((await store.listForIssue({ urlKey: 'other-ws', issueIdentifier: 'LIN-42' })).length, 1);
     assert.strictEqual(await store.clear(''), 0);
@@ -288,9 +288,9 @@ describe('CloseOutEventsStore.hasMergedEvent (LIN-3395)', () => {
 
   test('false for another prUrl, another urlKey, and a non-merged (press) event', async () => {
     await store.record(personMerge());
-    await store.record(pressEvent({ prUrl: 'https://github.com/JKershaw/LinearViewer/pull/78' }));
-    assert.strictEqual(await store.hasMergedEvent({ urlKey: 'ws', prUrl: 'https://github.com/JKershaw/LinearViewer/pull/78' }), false);
-    assert.strictEqual(await store.hasMergedEvent({ urlKey: 'ws', prUrl: 'https://github.com/JKershaw/LinearViewer/pull/79' }), false);
+    await store.record(pressEvent({ prUrl: 'https://github.com/JKershaw/Harbour/pull/78' }));
+    assert.strictEqual(await store.hasMergedEvent({ urlKey: 'ws', prUrl: 'https://github.com/JKershaw/Harbour/pull/78' }), false);
+    assert.strictEqual(await store.hasMergedEvent({ urlKey: 'ws', prUrl: 'https://github.com/JKershaw/Harbour/pull/79' }), false);
     assert.strictEqual(await store.hasMergedEvent({ urlKey: 'other-ws', prUrl: PR_URL }), false);
   });
 
@@ -319,8 +319,8 @@ describe('CloseOutEventsStore.findMergedByPr (LIN-3395)', () => {
 
   test('null for another prUrl, another urlKey, and a press-only PR', async () => {
     await store.record(personMerge());
-    await store.record(pressEvent({ prUrl: 'https://github.com/JKershaw/LinearViewer/pull/78' }));
-    assert.strictEqual(await store.findMergedByPr({ urlKey: 'ws', prUrl: 'https://github.com/JKershaw/LinearViewer/pull/78' }), null);
+    await store.record(pressEvent({ prUrl: 'https://github.com/JKershaw/Harbour/pull/78' }));
+    assert.strictEqual(await store.findMergedByPr({ urlKey: 'ws', prUrl: 'https://github.com/JKershaw/Harbour/pull/78' }), null);
     assert.strictEqual(await store.findMergedByPr({ urlKey: 'other-ws', prUrl: PR_URL }), null);
   });
 
@@ -371,7 +371,7 @@ describe('CloseOutEventsStore.listMergedSince (LIN-4381)', () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
   const NOW = Date.parse('2026-11-08T12:00:00Z');
   const daysAgo = n => new Date(NOW - n * DAY_MS);
-  const pr = n => `https://github.com/JKershaw/LinearViewer/pull/${n}`;
+  const pr = n => `https://github.com/JKershaw/Harbour/pull/${n}`;
   let store;
   beforeEach(() => {
     store = new CloseOutEventsStore({ collection: harness.freshDb().collection('close-out-events') });

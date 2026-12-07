@@ -128,7 +128,7 @@ test.describe('Landing Page', () => {
   test('the footer is the one every page shares, and the landing links no preview', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator(SELECTORS.nav.footer)).toBeVisible();
-    await expect(page.locator(SELECTORS.nav.footerLink('source'))).toHaveAttribute('href', 'https://github.com/JKershaw/LinearViewer');
+    await expect(page.locator(SELECTORS.nav.footerLink('source'))).toHaveAttribute('href', 'https://github.com/JKershaw/Harbour');
     await expect(page.locator(SELECTORS.nav.footer)).not.toContainText('previews');
     await expect(page.locator('main a[href="/swim"], main a[href="/swipe"]')).toHaveCount(0);
   });

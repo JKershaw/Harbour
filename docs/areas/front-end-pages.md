@@ -4,7 +4,9 @@ Area notes for `front-end-pages` in the registry. Format and rules: README.md.
 
 ## Lessons
 
-- A control a page renders per row needs its own accessible name: a `<label>`, `aria-label` or `aria-labelledby`. A placeholder or a word beside it is not enough: Settings › Models drew 86 unnamed (`lib/render-settings.js`; the Design & Interface Review, 8 Nov.).
+- A per-row control needs its own name (`<label>`, `aria-label`), not a placeholder: Models has 45 of 84 unnamed
+  (`lib/render-settings.js`, 7 Dec.). A page read only empty is unread: seed content as a runner does
+  (`tests/fixtures/question-records.js`) first (LIN-4790).
 - The task page carries money (LIN-4405). A guest sees none: the guest route strips the timeline with `withoutSpend`
   (`lib/task-timeline.js`, a copy: the page result is cached), and `lib/render-task-timeline.js` never puts a cost
   in an attribute. A new figure on the page goes through the same strip; the three-response guest test

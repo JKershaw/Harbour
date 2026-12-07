@@ -23,7 +23,7 @@ import {
   CLOSE_OUT_STATUS,
 } from '../../lib/run-closeout-state.js';
 
-const REPO = 'JKershaw/LinearViewer';
+const REPO = 'JKershaw/Harbour';
 
 const pr = (number, over = {}) => ({ url: `https://github.com/${REPO}/pull/${number}`, repo: REPO, number, corroborated: false, ...over });
 

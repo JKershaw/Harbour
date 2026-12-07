@@ -17,7 +17,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert';
 import { readPrStatusFailOpen, fetchPrStatus, isGitHubRepoSlug, primeFailOpenPrStatus, clearFailOpenPrStatus } from '../../lib/github-pr-status.js';
 
-const REPO = 'JKershaw/LinearViewer';
+const REPO = 'JKershaw/Harbour';
 const SHA = 'abc1234abc1234abc1234abc1234abc1234abcd';
 
 // A fetch fake that records every call and answers a fixed script of GitHub

@@ -31,6 +31,8 @@ That starts Harbour on your machine and opens it in your browser, already signed
 - **AI features need an OpenRouter key.** Either set `OPENROUTER_API_KEY` (in your shell or in `~/.harbour/.env`), or connect OpenRouter in Settings.
 - One person per machine: anyone logged in to the same computer can open `http://localhost:<port>` and is signed in as you.
 
+Source: [github.com/JKershaw/Harbour](https://github.com/JKershaw/Harbour). To run it from a clone instead, see [Setup](#setup); bugs and feature requests go to its [issues](https://github.com/JKershaw/Harbour/issues).
+
 ### As a dev dependency
 
 A project can install Harbour and start and stop it from its tests:

@@ -40,7 +40,7 @@ function sliceBlock() {
 
 function makeSession({ ghExpiry = NOW - 1000, accountId = 'a' } = {}) {
   const linear = { provider: 'linear', scope: 'org-1', connectionId: 'a::linear::org-1' };
-  const github = { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: 'a::github::1' };
+  const github = { provider: 'github', scope: 'JKershaw/Harbour', connectionId: 'a::github::1' };
   setBindingCredential(linear, { token: 'lin', tokenExpiresAt: NOW + 3_600_000 });
   setBindingCredential(github, { token: 'stale-gh', tokenExpiresAt: ghExpiry });
   const workspace = { id: 'org-1', urlKey: 'lv', provider: 'linear', activeBinding: { provider: 'linear', scope: 'org-1' }, bindings: [linear, github] };

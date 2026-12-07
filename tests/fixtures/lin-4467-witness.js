@@ -21,7 +21,7 @@ import { PLAN_HEADING_WORDS } from '../../lib/legacy-plan-text.js';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const at = (day) => `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`;
-const PR = 'https://github.com/JKershaw/LinearViewer/pull/2400';
+const PR = 'https://github.com/JKershaw/Harbour/pull/2400';
 
 const comment = (id, day, body) => ({ id, body, createdAt: at(day), user: { name: 'Ada' } });
 

@@ -192,13 +192,13 @@
     },
     "blind-read:fresh": {
       "name": "blind-read",
-      "bytes": 4985,
-      "sha256": "baad0ab185ca3f693008cf3406bcad65c92ef291d1459a91ac93daf1a438ec6e"
+      "bytes": 4965,
+      "sha256": "570e10cde3abc0b700ac0acb1255582ca0ae3a7d870bce1d23b118f2a455cd97"
     },
     "blind-read:fix": {
       "name": "blind-read",
-      "bytes": 4985,
-      "sha256": "baad0ab185ca3f693008cf3406bcad65c92ef291d1459a91ac93daf1a438ec6e"
+      "bytes": 4965,
+      "sha256": "570e10cde3abc0b700ac0acb1255582ca0ae3a7d870bce1d23b118f2a455cd97"
     }
   },
   "tables": {

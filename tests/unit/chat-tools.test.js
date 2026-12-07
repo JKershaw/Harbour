@@ -1557,7 +1557,7 @@ describe('invariant 2 exception (LIN-2624)', () => {
 describe('get_pr_status', () => {
   // A fake provider. `get_pr_status` no longer reads the tracker at all
   // (LIN-3333 retired the repo allowlist), but the catalog still takes one.
-  function makeRepoProvider({ repo = 'JKershaw/LinearViewer' } = {}) {
+  function makeRepoProvider({ repo = 'JKershaw/Harbour' } = {}) {
     return makeFakeProvider({
       async fetchProjects(scope) {
         return {
@@ -1590,7 +1590,7 @@ describe('get_pr_status', () => {
 
   test('refuses a non-slug repo before ever calling fetch (it would steer the api.github.com path)', async () => {
     const githubFetch = makeFakeGithubFetch();
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     for (const repo of ['../x/y', 'a/..', 'a/b/c', 'owner/', '/name', 'owner /name']) {
       await assert.rejects(
         () => executeTool({ name: 'get_pr_status', arguments: { repo, number: 42 } }),
@@ -1606,7 +1606,7 @@ describe('get_pr_status', () => {
       '/repos/someone-else/not-named/commits/abc1234/check-runs': { status: 200, body: { check_runs: [] } },
       '/repos/someone-else/not-named/commits/abc1234/status': { status: 200, body: { statuses: [] } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'someone-else/not-named', sha: 'abc1234' } });
     assert.strictEqual(result.readable, true);
   });
@@ -1618,8 +1618,8 @@ describe('get_pr_status', () => {
       return { ok: true, status: 200, json: async () => (/check-runs$/.test(url) ? { check_runs: [] } : /status$/.test(url) ? { statuses: [] } : { private: false }) };
     };
     const provider = makeRepoProvider({});
-    const { executeTool } = createChatToolCatalog({ provider, scope: { repo: 'JKershaw/LinearViewer', token: 'ghs_tok' }, urlKey: URL_KEY, githubFetch });
-    await executeTool({ name: 'get_pr_status', arguments: { repo: 'jkershaw/linearviewer', sha: 'abc1234' } });
+    const { executeTool } = createChatToolCatalog({ provider, scope: { repo: 'JKershaw/Harbour', token: 'ghs_tok' }, urlKey: URL_KEY, githubFetch });
+    await executeTool({ name: 'get_pr_status', arguments: { repo: 'jkershaw/harbour', sha: 'abc1234' } });
     assert.ok(seen.length > 0 && seen.every(c => c.auth === 'Bearer ghs_tok'));
     seen.length = 0;
     await executeTool({ name: 'get_pr_status', arguments: { repo: 'someone/else', sha: 'abc1234' } });
@@ -1631,7 +1631,7 @@ describe('get_pr_status', () => {
     const provider = makeRepoProvider({});
     const { executeTool } = createChatToolCatalog({ provider, scope: SCOPE, urlKey: URL_KEY, githubFetch });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 'not-a-number' } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 'not-a-number' } }),
       /Invalid PR number/,
     );
     assert.strictEqual(provider.calls.length, 0, 'malformed input must be rejected before the allowlist is even resolved');
@@ -1640,35 +1640,35 @@ describe('get_pr_status', () => {
 
   test('rejects a malformed sha before any fetch', async () => {
     const githubFetch = makeFakeGithubFetch();
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', sha: 'zz-not-hex' } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', sha: 'zz-not-hex' } }),
       /Invalid commit sha/,
     );
     assert.strictEqual(githubFetch.calls.length, 0);
   });
 
   test('requires at least one of number/sha', async () => {
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch: makeFakeGithubFetch() });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch: makeFakeGithubFetch() });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer' } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour' } }),
       /requires "number" and\/or "sha"/,
     );
   });
 
   test('a repo an unauthenticated read cannot see answers not-readable rather than a bare 404 (repo-visibility probe fails)', async () => {
-    // No `/repos/JKershaw/LinearViewer` entry in the script → the fake 404s it.
+    // No `/repos/JKershaw/Harbour` entry in the script → the fake 404s it.
     const githubFetch = makeFakeGithubFetch({});
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
-    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } });
-    assert.deepStrictEqual(result, { repo: 'JKershaw/LinearViewer', readable: false, reason: 'not readable: private or unknown repository' });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
+    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } });
+    assert.deepStrictEqual(result, { repo: 'JKershaw/Harbour', readable: false, reason: 'not readable: private or unknown repository' });
     assert.strictEqual(githubFetch.calls.length, 1, 'a failed visibility probe must short-circuit before the PR/check calls');
   });
 
   test('rollup shape: PR state, head/base, mergeable, and the check-run + status rollup', async () => {
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
-      '/repos/JKershaw/LinearViewer/pulls/42': {
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
+      '/repos/JKershaw/Harbour/pulls/42': {
         status: 200,
         body: {
           state: 'open', merged: false, mergeable: true,
@@ -1676,17 +1676,17 @@ describe('get_pr_status', () => {
           base: { ref: 'main' },
         },
       },
-      '/repos/JKershaw/LinearViewer/commits/abc1234abc1234abc1234abc1234abc1234abcd/check-runs': {
+      '/repos/JKershaw/Harbour/commits/abc1234abc1234abc1234abc1234abc1234abcd/check-runs': {
         status: 200, body: { check_runs: [{ name: 'unit', conclusion: 'success' }, { name: 'e2e', conclusion: 'failure' }] },
       },
-      '/repos/JKershaw/LinearViewer/commits/abc1234abc1234abc1234abc1234abc1234abcd/status': {
+      '/repos/JKershaw/Harbour/commits/abc1234abc1234abc1234abc1234abc1234abcd/status': {
         status: 200, body: { statuses: [{ context: 'ci-success', state: 'success' }] },
       },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
-    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
+    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } });
     assert.deepStrictEqual(result, {
-      repo: 'JKershaw/LinearViewer',
+      repo: 'JKershaw/Harbour',
       readable: true,
       number: 42,
       state: 'open',
@@ -1709,23 +1709,23 @@ describe('get_pr_status', () => {
   test('a sha-only call (no number) skips the PR fetch and reports checks for that ref directly', async () => {
     const sha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
-      [`/repos/JKershaw/LinearViewer/commits/${sha}/check-runs`]: { status: 200, body: { check_runs: [] } },
-      [`/repos/JKershaw/LinearViewer/commits/${sha}/status`]: { status: 200, body: { statuses: [] } },
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
+      [`/repos/JKershaw/Harbour/commits/${sha}/check-runs`]: { status: 200, body: { check_runs: [] } },
+      [`/repos/JKershaw/Harbour/commits/${sha}/status`]: { status: 200, body: { statuses: [] } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
-    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', sha } });
-    assert.deepStrictEqual(result, { repo: 'JKershaw/LinearViewer', readable: true, ref: sha, checks: [] });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
+    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', sha } });
+    assert.deepStrictEqual(result, { repo: 'JKershaw/Harbour', readable: true, ref: sha, checks: [] });
     assert.ok(!githubFetch.calls.some(u => u.includes('/pulls/')), 'a sha-only call must never fetch a PR');
   });
 
   test('an unknown PR number throws rather than being read as a private repo', async () => {
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 9999 } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 9999 } }),
       /PR #9999 not found/,
     );
   });
@@ -1737,23 +1737,23 @@ describe('get_pr_status', () => {
   // as errors, not as false "private"/"no CI" answers.
   test('a 403 on the repo-visibility probe throws — it must NOT be read as private repository (rate-limit != private)', async () => {
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 403, body: { message: 'API rate limit exceeded' } },
+      '/repos/JKershaw/Harbour': { status: 403, body: { message: 'API rate limit exceeded' } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } }),
       /HTTP 403/,
     );
   });
 
   test('a 403 on the PR fetch throws — it must NOT be read as "PR not found"', async () => {
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
-      '/repos/JKershaw/LinearViewer/pulls/42': { status: 403, body: { message: 'API rate limit exceeded' } },
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
+      '/repos/JKershaw/Harbour/pulls/42': { status: 403, body: { message: 'API rate limit exceeded' } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } }),
       (err) => err.message.includes('HTTP 403') && !/not found/.test(err.message),
     );
   });
@@ -1761,13 +1761,13 @@ describe('get_pr_status', () => {
   test('a 403 on the check-runs/status calls throws — it must NOT silently degrade to an empty (false "no CI checks") rollup', async () => {
     const sha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
-      [`/repos/JKershaw/LinearViewer/commits/${sha}/check-runs`]: { status: 403, body: { message: 'API rate limit exceeded' } },
-      [`/repos/JKershaw/LinearViewer/commits/${sha}/status`]: { status: 200, body: { statuses: [] } },
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
+      [`/repos/JKershaw/Harbour/commits/${sha}/check-runs`]: { status: 403, body: { message: 'API rate limit exceeded' } },
+      [`/repos/JKershaw/Harbour/commits/${sha}/status`]: { status: 200, body: { statuses: [] } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
     await assert.rejects(
-      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', sha } }),
+      () => executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', sha } }),
       /HTTP 403/,
     );
   });
@@ -1775,30 +1775,30 @@ describe('get_pr_status', () => {
   test('a genuine 404 on check-runs for a real ref degrades to an empty list (distinct from the 403 case above)', async () => {
     const sha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
-      [`/repos/JKershaw/LinearViewer/commits/${sha}/status`]: { status: 200, body: { statuses: [] } },
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
+      [`/repos/JKershaw/Harbour/commits/${sha}/status`]: { status: 200, body: { statuses: [] } },
       // no check-runs entry → the fake 404s it
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
-    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', sha } });
-    assert.deepStrictEqual(result, { repo: 'JKershaw/LinearViewer', readable: true, ref: sha, checks: [] });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
+    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', sha } });
+    assert.deepStrictEqual(result, { repo: 'JKershaw/Harbour', readable: true, ref: sha, checks: [] });
   });
 
   test('a cache hit avoids a second round of fetches for the same (repo, number, sha)', async () => {
     const githubFetch = makeFakeGithubFetch({
-      '/repos/JKershaw/LinearViewer': { status: 200, body: { private: false } },
-      '/repos/JKershaw/LinearViewer/pulls/42': {
+      '/repos/JKershaw/Harbour': { status: 200, body: { private: false } },
+      '/repos/JKershaw/Harbour/pulls/42': {
         status: 200,
         body: { state: 'open', merged: false, mergeable: null, head: { ref: 'x', sha: 'abc1234' }, base: { ref: 'main' } },
       },
-      '/repos/JKershaw/LinearViewer/commits/abc1234/check-runs': { status: 200, body: { check_runs: [] } },
-      '/repos/JKershaw/LinearViewer/commits/abc1234/status': { status: 200, body: { statuses: [] } },
+      '/repos/JKershaw/Harbour/commits/abc1234/check-runs': { status: 200, body: { check_runs: [] } },
+      '/repos/JKershaw/Harbour/commits/abc1234/status': { status: 200, body: { statuses: [] } },
     });
-    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/LinearViewer', githubFetch });
-    const first = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } });
+    const { executeTool } = catalogWithGithubFetch({ repo: 'JKershaw/Harbour', githubFetch });
+    const first = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } });
     const callsAfterFirst = githubFetch.calls.length;
     assert.ok(callsAfterFirst > 0);
-    const second = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } });
+    const second = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } });
     assert.strictEqual(githubFetch.calls.length, callsAfterFirst, 'a cache hit must not fetch again');
     assert.deepStrictEqual(second, first);
   });
@@ -2614,7 +2614,7 @@ describe('LIN-2967: createChatToolCatalog accepts a scope per tier (scopeByTier)
     const githubCalls = [];
     const githubFetch = async (url) => {
       githubCalls.push(url);
-      if (url === 'https://api.github.com/repos/JKershaw/LinearViewer') {
+      if (url === 'https://api.github.com/repos/JKershaw/Harbour') {
         return { ok: true, status: 200, json: async () => ({ private: false }) };
       }
       if (url.includes('/pulls/42')) {
@@ -2635,7 +2635,7 @@ describe('LIN-2967: createChatToolCatalog accepts a scope per tier (scopeByTier)
     });
 
     // Any public slug is read — the workspace repo allowlist is gone (LIN-3333).
-    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/LinearViewer', number: 42 } });
+    const result = await executeTool({ name: 'get_pr_status', arguments: { repo: 'JKershaw/Harbour', number: 42 } });
     assert.strictEqual(result.readable, true);
     assert.strictEqual(rowProvider.calls.length, 0, 'get_pr_status must not touch the row-tier provider');
     assert.strictEqual(workspaceProvider.calls.length, 0, 'get_pr_status must not touch the workspace-tier provider');

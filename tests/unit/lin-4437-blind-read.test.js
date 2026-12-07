@@ -54,9 +54,9 @@ const harness = createMangoTmpdir('lin-4437-blind-read-');
 before(() => harness.connect());
 after(() => harness.close());
 
-const PR = 'https://github.com/JKershaw/LinearViewer/pull/77';
-const PR2 = 'https://github.com/JKershaw/LinearViewer/pull/78';
-const OLD = 'https://github.com/JKershaw/LinearViewer/pull/12';
+const PR = 'https://github.com/JKershaw/Harbour/pull/77';
+const PR2 = 'https://github.com/JKershaw/Harbour/pull/78';
+const OLD = 'https://github.com/JKershaw/Harbour/pull/12';
 const FOREIGN = 'https://github.com/other/repo/pull/5';
 const at = (h) => `2026-11-12T${String(h).padStart(2, '0')}:00:00.000Z`;
 const c = (h, body, id = `c${h}`) => ({ id, body, createdAt: at(h) });
@@ -238,7 +238,7 @@ describe('the prompt is the piloted text', () => {
   // workshop (tests/unit/workshop/lin-4437-blind-read-pilot-file.test.js).
   test('the landing\'s repository names the Repository line', () => {
     const prompt = generatePrompt('blind-read', { identifier: 'LIN-9', state: {}, labels: [] }, { landingChanges: [{ id: 'change-foreign', ref: FOREIGN, head: null }, { id: 'change-pr77', ref: PR, head: null }] }).prompt;
-    assert.match(prompt, /^Repository: other\/repo, JKershaw\/LinearViewer\. /m);
+    assert.match(prompt, /^Repository: other\/repo, JKershaw\/Harbour\. /m);
   });
 });
 

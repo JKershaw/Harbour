@@ -39,7 +39,7 @@ function markupSource() {
 describe('the old chrome\'s CSS is gone (LIN-4568)', () => {
   // The families the old bar and footer used. A class in one of them that a sheet still styles must be one that live
   // markup emits: the filter line keeps the bar's selector markup (.nav-item, .nav-value, .nav-option…), the rail's foot
-  // the AI status (.footer-ai-status) and the footer stamp its commit link (.footer-link).
+  // the AI status (.footer-ai-status) and the footer stamp its release link (.footer-link, LIN-4612).
   const FAMILY = /^(?:nav-|footer-|page-footer|queue-badge|queue-panel|wordmark-)/;
   // Built at runtime, so no source holds the literal: `wordmark-${context}` (lib/components/wordmark.js).
   const BUILT = new Set(['wordmark-rail']);

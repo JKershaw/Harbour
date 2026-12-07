@@ -153,7 +153,7 @@ describe('RecordsStore.planReviewRunForTicket folds the same run from the task r
 // `landed` change records, one per head-writing version and each dated by its own write, never a comment that cites a PR.
 describe('loopFactsOf: a person\'s speech and landed work since the latest verdict', () => {
   const latestAt = at(3);
-  const PR_1748 = 'https://github.com/JKershaw/LinearViewer/pull/1748';
+  const PR_1748 = 'https://github.com/JKershaw/Harbour/pull/1748';
   // LIN-4535: a person's speech is a person finding (its `at`); the loop reads findings, never comment text.
   const speech = (day) => ({ id: `finding-${day}`, at: at(day), accountId: 'john', says: 'go on, take it to implementation', ruling: false });
   const landed = (day) => ({ url: PR_1748, at: at(day) });

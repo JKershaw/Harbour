@@ -12,7 +12,7 @@ import { renderSourceErrorPage, renderServiceUnavailablePage, renderErrorPage } 
 import { TokenRefreshError } from '../../lib/token-refresh.js';
 import { relinkNotice } from '../../lib/refresh-strategy.js';
 
-const ghWs = { provider: 'github', urlKey: 'acme', name: 'Acme', activeBinding: { provider: 'github', scope: 'JKershaw/LinearViewer' } };
+const ghWs = { provider: 'github', urlKey: 'acme', name: 'Acme', activeBinding: { provider: 'github', scope: 'JKershaw/Harbour' } };
 const linWs = { provider: 'linear', urlKey: 'acme', name: 'Acme Linear', activeBinding: { provider: 'linear', scope: 'org-1' } };
 const tagged = (status, provider, scope, message = 'boom') =>
   Object.assign(new Error(message), { status, binding: { provider, scope, connectionId: 'c1' } });
@@ -45,7 +45,7 @@ describe('describeSourceFailure', () => {
 
   test('where: GitHub scope from the tag, else the active binding', () => {
     assert.equal(describeSourceFailure(tagged(401, 'github', 'o/other'), linWs).where, 'o/other');
-    assert.equal(describeSourceFailure(new Error('x'), ghWs).where, 'JKershaw/LinearViewer');
+    assert.equal(describeSourceFailure(new Error('x'), ghWs).where, 'JKershaw/Harbour');
   });
 
   test('where: active Linear is the workspace name; a secondary Linear on a GitHub-primary workspace is never named', () => {
@@ -57,7 +57,7 @@ describe('describeSourceFailure', () => {
 
   test('activeness: tagged secondary is not active; matching tag is; ambiguity resolves to not active', () => {
     assert.equal(describeSourceFailure(tagged(401, 'github', 'o/other'), linWs).isActiveSource, false);
-    assert.equal(describeSourceFailure(tagged(401, 'github', 'JKershaw/LinearViewer'), ghWs).isActiveSource, true);
+    assert.equal(describeSourceFailure(tagged(401, 'github', 'JKershaw/Harbour'), ghWs).isActiveSource, true);
     assert.equal(describeSourceFailure(tagged(401, 'github', 'o/other'), ghWs).isActiveSource, false);
     assert.equal(describeSourceFailure(new Error('x'), ghWs).isActiveSource, true);
   });
@@ -92,8 +92,8 @@ describe('renderSourceErrorPage', () => {
   });
 
   test('names the source, status and reference, and says what failed', () => {
-    const out = html(tagged(401, 'github', 'JKershaw/LinearViewer'), ghWs);
-    assert.match(out, /data-testid="error-detail-source"[^]*GitHub Issues \(JKershaw\/LinearViewer\)/);
+    const out = html(tagged(401, 'github', 'JKershaw/Harbour'), ghWs);
+    assert.match(out, /data-testid="error-detail-source"[^]*GitHub Issues \(JKershaw\/Harbour\)/);
     assert.match(out, /data-testid="error-detail-reference"[^]*abc12345/);
     assert.match(out, /HTTP 401/);
     assert.match(out, /rejected Harbour(&#039;|&#39;|')s credential/);
@@ -101,7 +101,7 @@ describe('renderSourceErrorPage', () => {
   });
 
   test('auth on the active source offers relinkNotice\'s target; on a secondary it offers settings', () => {
-    const active = html(tagged(401, 'github', 'JKershaw/LinearViewer'), ghWs);
+    const active = html(tagged(401, 'github', 'JKershaw/Harbour'), ghWs);
     assert.ok(active.includes(`href="${relinkNotice(ghWs).actionUrl}"`) || active.includes(relinkNotice(ghWs).actionUrl.replace(/&/g, '&amp;')));
     const secondary = html(tagged(401, 'github', 'o/other'), linWs);
     assert.match(secondary, /href="\/workspace\/acme\/settings\/sources"/);

@@ -54,11 +54,11 @@ function slice(startMarker, endMarker) {
 const HANDLER_SRC = slice('async function handleUnauthorizedError(', '\n/**\n * Home page');
 
 const authError = (binding) => Object.assign(new Error('Bad credentials'), { status: 401, ...(binding ? { binding } : {}) });
-const GH_TAG = { provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: 'a::github::1' };
+const GH_TAG = { provider: 'github', scope: 'JKershaw/Harbour', connectionId: 'a::github::1' };
 
 function makeWorkspace({ ghHydrated = true, ghProvider = 'github', ghConnectionId = 'a::github::1' } = {}) {
   const linear = { provider: 'linear', scope: 'org-1', connectionId: 'a::linear::org-1' };
-  const github = { provider: ghProvider, scope: 'JKershaw/LinearViewer', connectionId: ghConnectionId };
+  const github = { provider: ghProvider, scope: 'JKershaw/Harbour', connectionId: ghConnectionId };
   setBindingCredential(linear, { token: 'lin-token', tokenExpiresAt: NOW + 3_600_000 });
   if (ghHydrated) setBindingCredential(github, { token: 'stale-gh', tokenExpiresAt: NOW - 1000 });
   return { id: 'org-1', urlKey: 'lv', provider: 'linear', activeBinding: { provider: 'linear', scope: 'org-1' }, bindings: [linear, github] };
@@ -69,7 +69,7 @@ function makeWorkspace({ ghHydrated = true, ghProvider = 'github', ghConnectionI
  * (undefined `provider` = a pre-`provider` workspace, normalised to linear); the
  * secondary is any non-connection-backed binding of another kind.
  */
-function makeLegacyWorkspace({ primary = 'linear', secondary = { provider: 'github', scope: 'JKershaw/LinearViewer' } } = {}) {
+function makeLegacyWorkspace({ primary = 'linear', secondary = { provider: 'github', scope: 'JKershaw/Harbour' } } = {}) {
   const active = { provider: 'linear', scope: 'org-1', credentials: { token: 'lin-token' } };
   const sec = { ...secondary, credentials: { token: 'stale-sec' } };
   const ws = { id: 'org-1', urlKey: 'lv', accessToken: 'lin-token', activeBinding: { provider: 'linear', scope: 'org-1' }, bindings: [active, sec] };
@@ -198,17 +198,17 @@ describe('LIN-3774 handleUnauthorizedError — tagged secondary 401', () => {
       { route: 'roadmap', teamId: 't-roadmap' },
     ];
     for (const shape of shapes) {
-      const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/LinearViewer' }] });
+      const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/Harbour' }] });
       await run(makeWorkspace(), authError(GH_TAG), shape);
       assert.equal(res.statusCode, 200, shape.route);
       assert.match(res.body, /data-testid="dashboard-source-notice"/, shape.route);
-      assert.match(res.body, /JKershaw\/LinearViewer/, shape.route);
+      assert.match(res.body, /JKershaw\/Harbour/, shape.route);
       assert.equal(calls.fetch[0][1], shape.teamId, `${shape.route}: the route's own team reaches the retry`);
     }
   });
 
   test('a failed re-mint still retries once (degrading), and does not remove the workspace', async () => {
-    const { calls, res, run } = harness({ remintFails: true, degraded: [{ provider: 'github', scope: 'JKershaw/LinearViewer' }] });
+    const { calls, res, run } = harness({ remintFails: true, degraded: [{ provider: 'github', scope: 'JKershaw/Harbour' }] });
     await run(makeWorkspace(), authError(GH_TAG));
     assert.equal(calls.githubRemint.length, 1);
     assert.equal(calls.fetch.length, 1);
@@ -233,7 +233,7 @@ describe('LIN-3774 handleUnauthorizedError — tagged secondary 401', () => {
     const { calls, res, run } = harness({ fetchThrows });
     await run(makeWorkspace(), authError(GH_TAG));
     assert.equal(res.statusCode, 503);
-    assert.match(res.body, /GitHub Issues \(JKershaw\/LinearViewer\)/);
+    assert.match(res.body, /GitHub Issues \(JKershaw\/Harbour\)/);
     assert.match(res.body, /HTTP 502/);
     assert.doesNotMatch(res.body, /[Rr]econnect|Go to settings|try again later/);
     const log = calls.errorLogs.find((a) => String(a[0]).startsWith('Post-secondary-remint dashboard render failed'));
@@ -255,7 +255,7 @@ describe('LIN-3774 handleUnauthorizedError — tagged secondary 401', () => {
 describe('LIN-3774 handleUnauthorizedError — active-binding 401 reaches the degraded retry', () => {
   test('an untagged 401 refreshes Linear, does not re-mint the secondary, and renders the degraded dashboard rather than the 503', async () => {
     // Plan-review N1: on this path the secondary is not re-minted reactively before it degrades.
-    const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/LinearViewer' }] });
+    const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/Harbour' }] });
     await run(makeWorkspace(), authError());
     assert.equal(calls.linearRefresh.length, 1);
     assert.equal(calls.githubRemint.length, 0);
@@ -322,8 +322,8 @@ describe('LIN-3790 handleUnauthorizedError — legacy and refresh-token-kind sec
   // F2 witness: at HEAD this tag went down the active ladder and ended in handleWorkspaceRemoval.
   for (const provider of [undefined, 'linear']) {
     test(`F2: a dead LEGACY GitHub secondary on a legacy Linear-primary (workspace.provider ${provider}) degrades: no removal, no Linear refresh`, async () => {
-      const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/LinearViewer' }] });
-      await run(makeLegacyWorkspace({ primary: provider }), authError({ provider: 'github', scope: 'JKershaw/LinearViewer', connectionId: undefined }));
+      const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/Harbour' }] });
+      await run(makeLegacyWorkspace({ primary: provider }), authError({ provider: 'github', scope: 'JKershaw/Harbour', connectionId: undefined }));
       assert.equal(calls.removal, 0, 'the workspace is not removed over a dead secondary');
       assert.equal(calls.linearRefresh.length, 0);
       assert.equal(calls.linearExchange, 0);
@@ -357,7 +357,7 @@ describe('LIN-3790 handleUnauthorizedError — legacy and refresh-token-kind sec
   });
 
   test('an unhydrated connection-backed secondary degrades without the ladder (remint is a no-op)', async () => {
-    const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/LinearViewer' }] });
+    const { calls, res, run } = harness({ degraded: [{ provider: 'github', scope: 'JKershaw/Harbour' }] });
     await run(makeWorkspace({ ghHydrated: false }), authError(GH_TAG));
     assert.equal(calls.githubRemint.length, 0);
     assert.equal(calls.linearRefresh.length, 0);

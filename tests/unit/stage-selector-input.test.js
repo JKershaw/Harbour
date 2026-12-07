@@ -29,7 +29,7 @@ const formatSelectorView = (...args) => decodeTicketText(rawFormatSelectorView(.
 const formatIssueContext = (...args) => decodeTicketText(rawFormatIssueContext(...args));
 
 const at = (d) => `2026-10-0${d}T10:00:00.000Z`;
-const PR = 'https://github.com/JKershaw/LinearViewer/pull/1747';
+const PR = 'https://github.com/JKershaw/Harbour/pull/1747';
 // LIN-4535: a person's comment is its finding (lib/comment-ingest.js personFindingsOf). The facts read findings, never a
 // comment's words: a comment that reads like an agent's note is still a person's when it has a person's finding.
 const personFinding = (d, says) => personFindingsOf([{ id: `finding-${d}`, by: 'person:john', via: 'comment', at: at(d), fields: { says } }])[0];
@@ -137,14 +137,14 @@ describe('trail facts (LIN-3300)', () => {
   // LIN-4533: a stage run posts no comment, so its PR is on its change record: the selector reads the trail's landing, and a PR
   // named only in a comment is not on the trail.
   test('PRs on the trail come from the records landing, never from comment text', () => {
-    const OTHER = 'https://github.com/JKershaw/LinearViewer/pull/2502';
+    const OTHER = 'https://github.com/JKershaw/Harbour/pull/2502';
     const comments = [{ createdAt: at(2), body: `Implementation done: ${OTHER}` }];
     const landed = formatTrailFactsBlock(assembleTrailFacts(comments, '', { trail: trailOf({ review: reviewOf('request-changes', 1), landing: [PR] }) }));
-    assert.match(landed, /PRs linked on the trail: https:\/\/github\.com\/JKershaw\/LinearViewer\/pull\/1747$/m);
+    assert.match(landed, /PRs linked on the trail: https:\/\/github\.com\/JKershaw\/Harbour\/pull\/1747$/m);
     assert.doesNotMatch(landed, /pull\/2502/);
     const onlyComment = formatTrailFactsBlock(assembleTrailFacts(comments, '', { trail: trailOf() }));
     assert.match(onlyComment, /PRs linked on the trail: none/);
-    assert.match(formatTrailFactsBlock(assembleTrailFacts(comments, '', { trail: trailOf({ landing: [OTHER] }) })), /PRs linked on the trail: https:\/\/github\.com\/JKershaw\/LinearViewer\/pull\/2502$/m);
+    assert.match(formatTrailFactsBlock(assembleTrailFacts(comments, '', { trail: trailOf({ landing: [OTHER] }) })), /PRs linked on the trail: https:\/\/github\.com\/JKershaw\/Harbour\/pull\/2502$/m);
   });
 
   // LIN-4520: the agent notes and the unheaded close-out are not work: the trail (records) decides, and the comments do not.
@@ -195,7 +195,7 @@ describe('trail facts (LIN-3300)', () => {
     assert.match(block, /TRAIL FACTS \(computed in code from the ticket's records — do not re-derive\)/);
     assert.match(block, /Latest code review: approve \(/);
     assert.match(block, /Work reported after it \(a later comment links a PR\): no/);
-    assert.match(block, /PRs linked on the trail: https:\/\/github\.com\/JKershaw\/LinearViewer\/pull\/1747/);
+    assert.match(block, /PRs linked on the trail: https:\/\/github\.com\/JKershaw\/Harbour\/pull\/1747/);
     assert.match(block, /- Plan records: not measured/);
     const none = formatTrailFactsBlock(assembleTrailFacts([], '', { leaf: false, trail: trailOf() }));
     assert.match(none, /Latest code review: none/);

@@ -227,8 +227,8 @@ describe('witness 4: an unreadable PR', () => {
 });
 
 describe('witness 5: the change ref', () => {
-  const PROSE = 'https://github.com/JKershaw/LinearViewer/pull/2447 (branch feat/lin-4469-prompt-folds)';
-  const BARE = 'https://github.com/JKershaw/LinearViewer/pull/2447';
+  const PROSE = 'https://github.com/JKershaw/Harbour/pull/2447 (branch feat/lin-4469-prompt-folds)';
+  const BARE = 'https://github.com/JKershaw/Harbour/pull/2447';
 
   test('a ref with branch prose normalises to the bare PR URL, and to the same key', () => {
     assert.equal(canonicalChangeRef(PROSE), BARE);

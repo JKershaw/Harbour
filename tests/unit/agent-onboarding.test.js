@@ -33,6 +33,7 @@ import { signInDoors } from '../../lib/components/landing-hero.js';
 import { scanText } from '../../lib/secret-scan.js';
 import { createGettingStartedRouter } from '../../routes/getting-started.js';
 import { createLibraryRouter } from '../../routes/library.js';
+import { PUBLIC_REPO_URL } from '../../lib/public-repo.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -142,8 +143,8 @@ describe('every link the guide gives resolves to a real route', () => {
     return [...out];
   };
 
-  // The one deliberate external link: the repository's README, for self-hosting.
-  const EXTERNAL = new Set(['https://github.com/JKershaw/LinearViewer']);
+  // The one deliberate external link: the public repository's README, for self-hosting (LIN-4612).
+  const EXTERNAL = new Set([PUBLIC_REPO_URL]);
 
   test('each same-origin link is a known route; the only external link is the README', () => {
     const guide = buildAgentOnboarding({ baseUrl: BASE, doors: doorsFor(FLAG_COMBOS[7]), freeTierEnabled: true });

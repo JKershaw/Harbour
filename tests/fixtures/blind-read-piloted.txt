@@ -1,4 +1,4 @@
-Repository: JKershaw/LinearViewer (Harbour). Clone or fetch it as you need.
+Repository: JKershaw/Harbour (Harbour). Clone or fetch it as you need.
 
 You are reading one change blind, before it merges. Not whether it does its job: whether the code it leaves behind in its area is in better, the same or worse shape for the next change. You didn't write it, you are not told why it was made, and you shouldn't try to find out.
 
